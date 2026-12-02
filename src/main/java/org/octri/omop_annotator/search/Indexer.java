@@ -111,6 +111,18 @@ public class Indexer {
     }
 
     /**
+     * Deletes all documents from the search indexes of every indexed entity type. The (empty) indexes remain, so
+     * searches return no results until the data is re-indexed.
+     */
+    public void deleteIndex() {
+        log.info("Deleting all documents from the OMOP search index.");
+        var workspace = Search.session(entityManager).workspace();
+        workspace.purge();
+        workspace.flush();
+        log.info("OMOP search index deleted.");
+    }
+
+    /**
      * Creates a MassIndexer that can be run.
      *
      * @param personIds

@@ -17,6 +17,7 @@ import org.octri.omop_annotator.search.Indexer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -50,6 +51,7 @@ public class SearchIndexJobController extends AbstractBaseEntityController<Searc
 	public String list(Map<String, Object> model) {
 		var startedJob = getRepository().findByStatus(SearchIndexJob.JobStatus.STARTED);
 		model.put("showStartButton", startedJob.isEmpty());
+		model.put("showDeleteButton", startedJob.isEmpty());
 		return super.list(model);
 	}
 
@@ -80,6 +82,23 @@ public class SearchIndexJobController extends AbstractBaseEntityController<Searc
 			msg = "Indexing initiated. Refresh this page to check the status.";
 		}
 		redirectAttributes.addFlashAttribute("infoMessage", msg);
+		return listingRedirect();
+	}
+
+	/**
+	 * Delete the existing search index. Refused while an indexing job is in progress.
+	 */
+	@PostMapping("/delete_index")
+	public String deleteIndex(RedirectAttributes redirectAttributes) {
+		var startedJob = getRepository().findByStatus(SearchIndexJob.JobStatus.STARTED);
+		if (startedJob.isPresent()) {
+			redirectAttributes.addFlashAttribute("errorMessage",
+					"The index cannot be deleted while an indexing job is in progress.");
+		} else {
+			indexer.deleteIndex();
+			redirectAttributes.addFlashAttribute("infoMessage",
+					"Search index deleted. Full text search will return no results until the data is re-indexed.");
+		}
 		return listingRedirect();
 	}
 

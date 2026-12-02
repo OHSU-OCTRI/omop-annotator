@@ -19,6 +19,13 @@
     >Index OMOP Data</a
   >
   {{/showStartButton}}
+  {{#showDeleteButton}}
+  <form method="POST" action="{{req.contextPath}}{{baseRoute}}/delete_index" class="d-inline"
+    onsubmit="return confirm('Delete the search index? Full text search will return no results until the data is re-indexed.');">
+    {{>authlib_fragments/forms/csrf_input}}
+    <button type="submit" class="new-entity btn btn-danger">Delete Index</button>
+  </form>
+  {{/showDeleteButton}}
   <h3>Indexing Jobs</h3>
   <table class="table table-striped table-bordered sorted">
     <thead>

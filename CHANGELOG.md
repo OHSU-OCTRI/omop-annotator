@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Logs to monitor progress of search indexing (OA-206)
+- Button to delete the existing search indeex (OA-206)
 
 ### Dependencies
 

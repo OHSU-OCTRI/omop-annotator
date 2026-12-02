@@ -1,5 +1,7 @@
 package org.octri.omop_annotator.config;
 
+import java.time.Duration;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 
@@ -21,6 +23,17 @@ public class SearchIndexingConfig {
 
     public void setBatchSize(Integer batchSize) {
         this.batchSize = batchSize;
+    }
+
+    // Minimum time between progress messages logged while a MassIndexer batch runs.
+    private Duration progressLogInterval = Duration.ofMinutes(5);
+
+    public Duration getProgressLogInterval() {
+        return progressLogInterval;
+    }
+
+    public void setProgressLogInterval(Duration progressLogInterval) {
+        this.progressLogInterval = progressLogInterval;
     }
 
 }

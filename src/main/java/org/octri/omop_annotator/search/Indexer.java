@@ -72,8 +72,9 @@ public class Indexer {
 
         List<MassIndexer> indexers = new ArrayList<MassIndexer>();
         var purge = true;
-        for (List<Integer> ids : batches) {
-            indexers.add(createIndexer(ids, purge));
+        for (int i = 0; i < batches.size(); i++) {
+            String label = "Indexer batch " + (i + 1) + "/" + batches.size();
+            indexers.add(createIndexer(batches.get(i), purge, label));
             purge = false;
         }
         runIndexers(job, indexers.iterator(), 1);
@@ -110,15 +111,29 @@ public class Indexer {
     }
 
     /**
+     * Deletes all documents from the search indexes of every indexed entity type. The (empty) indexes remain, so
+     * searches return no results until the data is re-indexed.
+     */
+    public void deleteIndex() {
+        log.info("Deleting all documents from the OMOP search index.");
+        var workspace = Search.session(entityManager).workspace();
+        workspace.purge();
+        workspace.flush();
+        log.info("OMOP search index deleted.");
+    }
+
+    /**
      * Creates a MassIndexer that can be run.
      *
      * @param personIds
      *            - list of Person ids to index
      * @param purge
      *            - whether or not to purge the existing index.
+     * @param label
+     *            - identifies this indexer in progress log messages
      * @return
      */
-    private MassIndexer createIndexer(List<Integer> personIds, Boolean purge) {
+    private MassIndexer createIndexer(List<Integer> personIds, Boolean purge, String label) {
         Assert.notNull(personIds, "personIds required");
         SearchSession searchSession = Search.session(entityManager);
 
@@ -133,7 +148,8 @@ public class Indexer {
                 .idFetchSize(150)
                 .batchSizeToLoadObjects(25)
                 .threadsToLoadObjects(4)
-                .purgeAllOnStart(purge);
+                .purgeAllOnStart(purge)
+                .monitor(new ThrottledMassIndexingMonitor(label, config.getProgressLogInterval()));
         return indexer;
     }
 }

@@ -7,14 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Breaking
-
-- Reindex required as part of Spring Boot 4 upgrade (OA-203)
-
 ### Added
 
 - Logs to monitor progress of search indexing (OA-206)
 - Button to delete the existing search indeex (OA-206)
+- Add workflow to support rebuilding images for existing releases (CIS-3961)
+
+### Breaking
+
+- Reindex required as part of Spring Boot 4 upgrade (OA-203)
 
 ### Dependencies
 

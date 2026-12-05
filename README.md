@@ -2,8 +2,8 @@
 
 ## Development Info
 
-* [Wiki](https://octri.ohsu.edu/wiki/display/Wu/OMOP+Annotator)
-* [Issues](https://octri.ohsu.edu/issues/projects/OA/issues/)
+- [Wiki](https://octri.ohsu.edu/wiki/display/Wu/OMOP+Annotator)
+- [Issues](https://octri.ohsu.edu/issues/projects/OA/issues/)
 
 This is a [Spring Boot](https://projects.spring.io/spring-boot/) project. It uses a MySQL database for storage, managed using Flyway.
 
@@ -19,9 +19,9 @@ When you open the project for the first time with Visual Studio Code, it should 
 
 Copy `env.sample` to `.env` and update as needed. At a minimum, you should update `.env` to set the OMOP data source connection parameters.
 
-* `OMOP_DATASOURCE_URL`
-* `OMOP_DATASOURCE_USERNAME`
-* `OMOP_DATASOURCE_PASSWORD`
+- `OMOP_DATASOURCE_URL`
+- `OMOP_DATASOURCE_USERNAME`
+- `OMOP_DATASOURCE_PASSWORD`
 
 You should also configure the authentication system properties as needed. See the "LDAP authentication" and "table-based authentication" sections of `env.sample`.
 
@@ -69,6 +69,10 @@ Add the following annotations to your test class which will bring up a full appl
 @TestPropertySource(locations = { "classpath:application.properties", "classpath:test-application.properties" })
 @SpringBootTest
 ```
+
+## End-to-end testing plan
+
+The plan for adding Playwright end-to-end tests lives in [PLAYWRIGHT.md](./PLAYWRIGHT.md). Claude Code also loads it as context in new sessions (see [CLAUDE.md](./CLAUDE.md)). When you edit it, keep its section headings and table layouts, update the **Status** line, and edit the plan text in place so it describes the current intent. Record why the plan changed as a row under **Deviations** and repository changes under **Change log**.
 
 ## Flyway Migrations
 

@@ -1,6 +1,6 @@
 # Playwright E2E Testing Plan
 
-**Status:** plan revised 2026-12-08; Phase 1 not started. Update as phases complete.
+**Status:** plan revised 2026-12-08; Phase 1 in progress (`pom.xml`, ogenda copies, `@OctriE2eTest` done). Update as phases complete.
 
 Living plan for [Playwright for Java](https://playwright.dev/java/) browser tests. Tick items as work lands; record
 departures under [Deviations](#deviations) and repository changes under [Change log](#change-log).
@@ -52,14 +52,14 @@ Tests go in `src/test/java/org/octri/omop_annotator/e2e` (support code in `e2e/s
 
 Done when the app starts against both containers and a logged-out access test passes.
 
-- [ ] **`pom.xml`:** test-scoped `com.microsoft.playwright:playwright` (`playwright.version` property),
+- [x] **`pom.xml`:** test-scoped `com.microsoft.playwright:playwright` (`playwright.version` property),
   `spring-boot-testcontainers`, and the Testcontainers MySQL and Oracle Free modules, at the Boot-managed version
   (module names changed in 2.x). Copy ogenda's `e2e` profile (Failsafe on `**/e2e/**/*IT.java`); Surefire skips
   `*IT`, so `mvn test`/`package` are unaffected.
-- [ ] **Copy from ogenda:** `PlaywrightExtension` and `support/authlib/*` (`TestAccount`, `TestAccountSeeder`,
+- [x] **Copy from ogenda:** `PlaywrightExtension` and `support/authlib/*` (`TestAccount`, `TestAccountSeeder`,
   `TestAccountSession`, `TestAccountSessionExtension`). Change only packages and app details.
-- [ ] **`TestContainerConfig`:** MySQL 8.4 and Oracle Free containers.
-- [ ] **`@OctriE2eTest`**, copied from ogenda: `@SpringBootTest(RANDOM_PORT)`, `@Tag("e2e")`,
+- [x] **`TestContainerConfig`:** MySQL 8.4 and Oracle Free containers.
+- [x] **`@OctriE2eTest`**, copied from ogenda: `@SpringBootTest(RANDOM_PORT)`, `@Tag("e2e")`,
   `@ExtendWith(PlaywrightExtension.class)`, table login on, LDAP off, `octri.authentication.account-message-email`,
   MySQL container. Expected change: `@ServiceConnection` fills only `spring.datasource.*`, so map
   `app.datasource.*` with a `DynamicPropertyRegistrar` bean.
@@ -97,7 +97,7 @@ Done when the app starts against both containers and a logged-out access test pa
   |---|---|---|---|---|
   | P1 | Typical: several visit types with all related row types | Synthea | 2 (notes 5) | Yes |
   | P2 | Sparse: one visit, few rows, nulls in optional columns | hand | 2 | Yes |
-  | P3 | Search markers (below) | hand | 2 (notes marker 5) | Yes |
+  | P3 | Search markers (below) | hand | 2 (notes 5) | Yes |
   | P4 | HTML and `<script>` strings in `v-html` fields (`VisitList`, `VisitRelatedList`, `NoteList`, `PoolSummary`) | hand | 6 (notes 5) | Yes |
   | P5 | No visits | hand | 2 | Yes |
   | P6 | Has visits, but **in no baseline pool, so never indexed** | Synthea | 2 | **No** |
@@ -271,3 +271,5 @@ Not part of this work; may need tickets.
 | 2026-12-04 | Plan written: D1–D6, search index and OMOP write review, Oracle checklist, findings | `PLAYWRIGHT.md`, `CLAUDE.md`, `README.md` | |
 | 2026-12-08 | Clarified automatic indexing and index purge | `PLAYWRIGHT.md` | |
 | 2026-12-08 | Revised: annotation split, Synthea seed (D7), notes deferred, tests phased; shortened throughout | `PLAYWRIGHT.md`, `CLAUDE.md` | |
+| 2026-12-08 | Phase 1: Playwright 1.64.0, `spring-boot-testcontainers`, Testcontainers 2.0.5 MySQL and Oracle Free; `e2e` profile | `pom.xml` | |
+| 2026-12-08 | Phase 1: copied ogenda's `PlaywrightExtension`, `support/authlib/*`, `@OctriE2eTest`; `TestContainerConfig` with MySQL, Oracle Free and an `app.datasource.*` registrar | `src/test/java/org/octri/omop_annotator/{TestContainerConfig.java,e2e/}` | |

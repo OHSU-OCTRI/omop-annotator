@@ -48,6 +48,7 @@
 		<node.version>v24.16.0</node.version>
 		<authlib.version>5.0.0</authlib.version>
 		<commonlib.version>3.0.1</commonlib.version>
+		<playwright.version>1.64.0</playwright.version>
 	</properties>
 
 	<distributionManagement>
@@ -106,6 +107,34 @@
 								<arg>--pinentry-mode</arg>
 								<arg>loopback</arg>
 							</gpgArguments>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+		<!--
+			Playwright end-to-end tests, run by Failsafe: mvn -Pe2e verify
+			Requires Docker (Testcontainers starts the test databases).
+		-->
+		<profile>
+			<id>e2e</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-failsafe-plugin</artifactId>
+						<executions>
+							<execution>
+								<goals>
+									<goal>integration-test</goal>
+									<goal>verify</goal>
+								</goals>
+							</execution>
+						</executions>
+						<configuration>
+							<includes>
+								<include>**/e2e/**/*IT.java</include>
+							</includes>
 						</configuration>
 					</plugin>
 				</plugins>
@@ -173,6 +202,27 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-testcontainers</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-mysql</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-oracle-free</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>com.microsoft.playwright</groupId>
+			<artifactId>playwright</artifactId>
+			<version>${playwright.version}</version>
 			<scope>test</scope>
 		</dependency>
 		<dependency>

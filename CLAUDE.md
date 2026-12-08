@@ -6,9 +6,14 @@ OMOP Annotator: a Spring Boot 4 / Java 21 app with Mustache pages and Vue 3 comp
 (`src/main/resources/frontend`).
 
 - **Two data sources:**
-  - a writable MySQL app database (`app.datasource.*`, managed by Flyway);
-  - a **read-only external OMOP database** (`omop.datasource.*`) that holds **sensitive patient data**.
-- **Search:** Hibernate Search (Lucene) indexes OMOP visits.
+  - a writable MySQL app database (`app.datasource.*`, `ApplicationDataSourceConfiguration`; Flyway);
+  - a **read-only external OMOP database** (`omop.datasource.*`, `OmopDataSourceConfiguration`) that holds
+    **sensitive patient data**.
+  - Neither uses `spring.datasource.*`, so `@ServiceConnection` and Boot's datasource auto-configuration don't
+    apply.
+- `application.properties` imports `optional:dev.properties`, which may hold real OMOP credentials.
+- **Search:** Hibernate Search (Lucene) indexes OMOP visits. Only the admin indexing job fills the index; when it's
+  empty, the "With Data", note and "any" filters return nothing, without an error.
 - **Commands:**
   - `mvn package` builds the app (webpack runs as part of it);
   - `npm test` runs the Karma/Jasmine component tests;
@@ -19,6 +24,14 @@ OMOP Annotator: a Spring Boot 4 / Java 21 app with Mustache pages and Vue 3 comp
 - Never read, print, copy or commit real OMOP data. That includes `.env`, `dev.properties`, `search_indices/` (it
   may hold an index of real note text) and `docker_data/`.
 - Test data is always synthetic and follows the rules in `PLAYWRIGHT.md`.
+
+## Writing documentation
+
+Keep new or updated documentation as brief as possible. After writing, re-read it and ask:
+
+1. Is any of it interesting but not important? Consider removing it.
+2. Can it be shorter, by dropping filler words or using terser grammar? Do so unless an experienced developer
+   would find the result confusing.
 
 ## Playwright e2e work: `PLAYWRIGHT.md`
 

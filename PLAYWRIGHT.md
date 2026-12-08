@@ -11,8 +11,8 @@ and every repository change under [Change log](#change-log).
 Most of what needs browser testing is Vue components (`src/main/resources/frontend/components`) that render
 **sensitive medical data** from an external OMOP database. That data can't be used in tests or committed. So:
 
-- **No real OMOP source, ever.** Tests run against an OMOP database they create themselves (Testcontainers), using
-  a schema and **synthetic** data committed to this repository.
+- **No real OMOP source, ever.** Tests run against an OMOP database created as part of the testing infrastructure
+  (Testcontainers), using a schema and **synthetic** data committed to this repository.
 - **Why this is feasible:**
   - All OMOP queries are JPQL; there is no native SQL.
   - The OMOP persistence unit uses `ddl-auto=validate`, so a CDM-faithful test schema also checks the entity
@@ -84,7 +84,7 @@ Done when the app starts against both containers and a logged-out access test pa
 
 ## Phase 2: Synthetic OMOP data and fixtures
 
-- [ ] **`omop/schema.sql`:** the OHDSI CDM v5.4 **Oracle** DDL, cut down to the mapped tables: `person`,
+- [ ] **`omop/schema.sql`:** the OHDSI CDM v5.3 **Oracle** DDL, cut down to the mapped tables: `person`,
   `visit_occurrence`, `condition_occurrence`, `drug_exposure`, `measurement`, `observation`,
   `procedure_occurrence`, `note`, `concept`, `provider`, `care_site`. Keep the CDM column names and types. Put the
   CDM version and source URL in a header comment.
@@ -183,8 +183,8 @@ failing, unless the seed is indexed.**
 **How it behaves:**
 - **Stored on disk** at `search.backend-directory-root` (default `search_indices`). The app creates the index
   schema at startup, but the index stays empty until the `Indexer` runs.
-- **Only the app's own entity changes are indexed automatically.** Rows inserted with SQL, such as the seed, are
-  never indexed automatically.
+- **Hibernate Search enables automatic indexing, but unused in practice.** OMOP data saved through Hibernate would
+  reindex the affected visits, but the app never does that. SQL insertions (e.g. the test seed) do not trigger indexing.
 - **The app never writes OMOP data.** `service/omop/*` only reads, and no OMOP repository caller saves, deletes or
   modifies anything. The one exception is the Spring Data REST endpoints in [Findings](#findings-outside-the-plan).
 - **Only `SearchIndexJobController` changes the index:**
@@ -192,8 +192,9 @@ failing, unless the seed is indexed.**
     distinct `PoolEntry.documentId` values;
   - `/admin/search_indexing/delete_index` → `Indexer.deleteIndex()`;
   - both are refused while a job is `STARTED`.
-- **Every indexing job wipes the whole index first** (`purgeAllOnStart(true)` on the first batch), then indexes
-  only the given people's visits.
+- **Every indexing job deletes all documents first** (`purgeAllOnStart(true)` on the first batch), then indexes
+  only the given people's visits. This purge does not remove the index files: if Lucene can't read the existing index 
+  format then it must be deleted manually. See `UPGRADING.md`. Test rule 1 (a new directory for each run) avoids this.
 - **Indexing runs in the background.** `indexPersistedData` returns immediately; the `SearchIndexJob` status
   later becomes `COMPLETE` or `FAILED`.
 - **Batching:** person IDs are split into batches of `search-indexing.batch-size` (900), because Oracle allows at
@@ -265,3 +266,4 @@ Repository changes made under this plan.
 | Date | Change | Files | PR / commit |
 |---|---|---|---|
 | 2026-12-04 | Plan written: decisions D1–D6, review of the search index and of OMOP writes (fixed seed, index built once), Oracle checklist, findings | `PLAYWRIGHT.md`, `CLAUDE.md`, `README.md` (section on editing the plan) | |
+| 2026-12-08 | Clarified automatic indexing and index purge behavior | `PLAYWRIGHT.md` | |

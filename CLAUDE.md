@@ -25,9 +25,10 @@ OMOP Annotator: a Spring Boot 4 / Java 21 app with Mustache pages and Vue 3 comp
   may hold an index of real note text) and `docker_data/`.
 - Test data is always synthetic and follows the rules in `PLAYWRIGHT.md`.
 
-## Writing documentation
+## Writing documentation and comments
 
-Keep new or updated documentation as brief as possible. After writing, re-read it and ask:
+Applies to markdown and to code comments (Javadoc, block and inline). Keep them as brief as possible; comments say
+what the code can't, not what it does. After writing, re-read and ask:
 
 1. Is any of it interesting but not important? Consider removing it.
 2. Can it be shorter, by dropping filler words or using terser grammar? Do so unless an experienced developer

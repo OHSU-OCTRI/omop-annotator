@@ -26,13 +26,6 @@ class ContextStartIT extends AbstractE2eTest {
 	private PersonRepository personRepository;
 
 	@Test
-	void devPropertiesIsNotLoaded() {
-		assertThat(environment.matchesProfiles(MockOmopDataSourceConfig.LOCAL_PROFILE)).isFalse();
-		assertThat(environment.getPropertySources().stream().map(source -> source.getName()))
-				.noneMatch(name -> name.contains("dev.properties"));
-	}
-
-	@Test
 	void omopDataSourceIsTheOracleContainer() {
 		assertThat(environment.getProperty("omop.datasource.url")).isEqualTo(oracle.getJdbcUrl());
 	}

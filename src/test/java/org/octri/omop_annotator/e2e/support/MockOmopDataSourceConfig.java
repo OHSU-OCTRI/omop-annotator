@@ -41,7 +41,7 @@ public class MockOmopDataSourceConfig {
 	}
 
 	/** Profile that imports a developer's {@code dev.properties} (see {@code application.properties}). */
-	public static final String LOCAL_PROFILE = "local";
+	private static final String LOCAL_PROFILE = "local";
 
 	/** Runs before any bean is created. */
 	@Bean
@@ -52,6 +52,7 @@ public class MockOmopDataSourceConfig {
 				throw new IllegalStateException("E2E tests must not run with profile '" + LOCAL_PROFILE
 						+ "', which loads dev.properties; unset SPRING_PROFILES_ACTIVE");
 			}
+			// Imports outside the profile, e.g. SPRING_CONFIG_IMPORT
 			environment.getPropertySources().stream()
 					.filter(source -> source.getName().contains("dev.properties"))
 					.findAny()

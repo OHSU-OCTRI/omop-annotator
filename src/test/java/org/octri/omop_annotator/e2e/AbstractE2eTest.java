@@ -7,7 +7,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * Base class for every e2e {@code *IT}, so all share one context. Container properties must be set before the
- * context starts; see {@code E2E-CONTAINER-PROPERTIES.md}.
+ * context starts; see {@code docs/E2E-CONTAINER-PROPERTIES.md}.
  */
 @OctriE2eTest
 @MockOmopDataSource

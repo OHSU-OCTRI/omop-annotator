@@ -72,7 +72,7 @@ Add the following annotations to your test class which will bring up a full appl
 
 ## End-to-end testing plan
 
-The plan for adding Playwright end-to-end tests lives in [PLAYWRIGHT.md](./PLAYWRIGHT.md). Claude Code also loads it as context in new sessions (see [CLAUDE.md](./CLAUDE.md)). When you edit it, keep its section headings and table layouts, update the **Status** line, and edit the plan text in place so it describes the current intent. Record why the plan changed as a row under **Deviations** and repository changes under **Change log**.
+The plan for adding Playwright end-to-end tests lives in [docs/PLAYWRIGHT.md](./docs/PLAYWRIGHT.md). Claude Code also loads it as context in new sessions (see [CLAUDE.md](./CLAUDE.md)). When you edit it, keep its section headings and table layouts, update the **Status** line, and edit the plan text in place so it describes the current intent. Record why the plan changed as a row under **Deviations** and repository changes under **Change log**.
 
 ## Flyway Migrations
 

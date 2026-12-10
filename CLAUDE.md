@@ -24,7 +24,7 @@ OMOP Annotator: a Spring Boot 4 / Java 21 app with Mustache pages and Vue 3 comp
 
 - Never read, print, copy or commit real OMOP data. That includes `.env`, `dev.properties`, `search_indices/` (it
   may hold an index of real note text) and `docker_data/`.
-- Test data is always synthetic and follows the rules in `PLAYWRIGHT.md`.
+- Test data is always synthetic and follows the rules in `docs/PLAYWRIGHT.md`.
 
 ## Writing documentation and comments
 
@@ -35,13 +35,16 @@ what the code can't, not what it does. After writing, re-read and ask:
 2. Can it be shorter, by dropping filler words or using terser grammar? Do so unless an experienced developer
    would find the result confusing.
 
-## Playwright e2e work: `PLAYWRIGHT.md`
+## Playwright e2e work: `docs/PLAYWRIGHT.md`
 
-`PLAYWRIGHT.md` is the plan and the record for adding Playwright for Java e2e tests. **Read it before any e2e,
+`docs/PLAYWRIGHT.md` is the plan and the record for adding Playwright for Java e2e tests. **Read it before any e2e,
 test infrastructure, OMOP seed data or search index work.**
 
 - **Follow it.** Its decisions (D1–D6) were made with the user; don't reopen them without being asked. Its rules
   for keeping real data out apply to every change.
+- **Testcontainers: `docs/E2E-CONTAINER-PROPERTIES.md`.** Read it before changing the containers,
+  `AbstractE2eTest` or the properties it sets, or anything the app reads while building its data sources or index.
+  Keep it accurate in the same change.
 - **Keep it current in the same change as the code:**
   - tick checklist items and update the **Status** line when a phase finishes;
   - for any departure from the plan, add a row to **Deviations** with the reason, and fix the affected plan text

@@ -1,0 +1,306 @@
+# Playwright E2E Testing Plan
+
+**Status:** plan revised 2026-12-08; Phase 1 done 2026-12-08; Phase 2 next. Update as phases complete.
+
+Living plan for [Playwright for Java](https://playwright.dev/java/) browser tests. Tick items as work lands; record
+departures under [Deviations](#deviations) and repository changes under [Change log](#change-log).
+
+## Goal and constraints
+
+The Vue components (`src/main/resources/frontend/components`) render **sensitive medical data** from an external
+OMOP database, which can't be used in tests or committed. So:
+
+- **No real OMOP source, ever.** Tests use a Testcontainers OMOP database with a committed schema and **synthetic**
+  data. This is feasible because:
+  - all OMOP queries are JPQL (no native SQL);
+  - `ddl-auto=validate` on the OMOP unit means a CDM-faithful schema also checks the entity mappings;
+  - the app never writes OMOP data (see [Hibernate Search index](#hibernate-search-index)), so a fixed seed
+    matches production.
+- **Reference implementation:** `../ogenda`: `src/test/java/org/octri/ogenda/e2e`, the `e2e` Maven profile, the
+  README's "End-to-end tests (Playwright)" section and `.github/workflows/test-build.yaml`.
+
+## Decisions
+
+| # | Decision | Choice and reason |
+|---|---|---|
+| D1 | Binding | **Playwright for Java**: JUnit 5 `*IT` classes run by Failsafe, as in ogenda (which dropped a Node attempt). |
+| D2 | OMOP test database | **Oracle Free** Testcontainer (`gvenzl/oracle-free`), to match production. See [Oracle](#oracle). |
+| D3 | Support code | **Copy from ogenda**, close to the originals; it moves to a shared library later. |
+| D4 | App test database | MySQL 8.4 Testcontainer, as in production and ogenda. |
+| D5 | OMOP test data | **A fixed, committed synthetic seed**: generated offline by Synthea + ETL-Synthea, plus hand-written edge cases. No per-test OMOP rows (the app never writes OMOP data, and new rows would need re-indexing). |
+| D6 | Search index | **Built once per context** by the production `Indexer`; read-only for ordinary tests. See [Hibernate Search index](#hibernate-search-index). |
+| D7 | Data rules | Synthea output accepted as-is (including real public facility names). Concepts hybrid: real IDs for open vocabularies, the rest local. Notes hand-written, in Phase 5. See [data rules](#phase-2-synthetic-omop-data-and-fixtures). |
+
+## Architecture
+
+```
+mvn -Pe2e verify  (Failsafe runs **/e2e/**/*IT.java)
+└─ AbstractE2eTest   (every e2e *IT extends it → one shared Spring context)
+   ├─ @DynamicPropertySource  starts the static containers; sets app.datasource.* → MySQL (Flyway) and
+   │                          omop.datasource.* → Oracle (schema.sql + seed-*.sql), dialect, fixed refreshDate,
+   │                          per-run index dir. See E2E-CONTAINER-PROPERTIES.md
+   ├─ @OctriE2eTest         from ogenda: random port, table login, LDAP off, PlaywrightExtension
+   ├─ @MockOmopDataSource   fail-fast guards (dev.properties shadow, OMOP URL, index dir)
+   ├─ PlaywrightExtension          shared browser; page per test; trace and screenshot on failure
+   ├─ TestAccountSessionExtension  seeded account and logged-in session per role
+   └─ AppFixtures                  baseline topics, pools and pool entries; builds the index once
+```
+
+Tests go in `src/test/java/org/octri/omop_annotator/e2e` (support code in `e2e/support/`), resources in
+`src/test/resources/omop/`.
+
+## Phase 1: Infrastructure
+
+Done when the app starts against both containers and a logged-out access test passes.
+
+- [x] **`pom.xml`:** test-scoped `com.microsoft.playwright:playwright` (`playwright.version` property),
+  `spring-boot-testcontainers`, and the Testcontainers MySQL and Oracle Free modules, at the Boot-managed version
+  (module names changed in 2.x). Copy ogenda's `e2e` profile (Failsafe on `**/e2e/**/*IT.java`); Surefire skips
+  `*IT`, so `mvn test`/`package` are unaffected.
+- [x] **Copy from ogenda:** `PlaywrightExtension` and `support/authlib/*` (`TestAccount`, `TestAccountSeeder`,
+  `TestAccountSession`, `TestAccountSessionExtension`). Change only packages and app details.
+- [x] **`TestContainerConfig`:** MySQL 8.4 and Oracle Free containers.
+- [x] **`@OctriE2eTest`**, copied from ogenda: `@SpringBootTest(RANDOM_PORT)`, `@Tag("e2e")`,
+  `@ExtendWith(PlaywrightExtension.class)`, table login on, LDAP off, `octri.authentication.account-message-email`,
+  MySQL container. Expected change: `@ServiceConnection` fills only `spring.datasource.*`, so `AbstractE2eTest`
+  maps `app.datasource.*` with `@DynamicPropertySource` (see Deviations).
+- [x] **`omop/schema.sql`:** CDM v5.3 **Oracle** DDL for the mapped tables (`person`, `visit_occurrence`,
+  `condition_occurrence`, `drug_exposure`, `measurement`, `observation`, `procedure_occurrence`, `note`, `concept`,
+  `provider`, `care_site`), copied verbatim from OHDSI's v5.3.2 DDL without the schema prefix; the Oracle
+  container's init script. Header: CDM version and source URL.
+- [x] **`AbstractE2eTest`** (carries both annotations) and **`@MockOmopDataSource`**: a `@DynamicPropertySource`
+  method in the base class (see [E2E-CONTAINER-PROPERTIES.md](E2E-CONTAINER-PROPERTIES.md)) sets:
+  - `omop.datasource.*`;
+  - `omop.hibernate.dialect=org.hibernate.dialect.OracleDialect`, plus `default-schema` or
+    `physical-naming-strategy` if needed (see [Oracle](#oracle));
+  - `omop.data.refreshDate` = the Synthea reference date (ages are calculated from it);
+  - `search.backend-directory-root` = a new directory per run (e.g. `target/e2e-search-indices/<run id>`).
+
+  `dev.properties` (possibly real credentials) is hidden by a committed, marker-only shadow in `src/test/resources`
+  (`.gitignore` exception); test classes come first on the classpath. Blanking `spring.config.import` was tried and
+  doesn't work (see Deviations).
+- [x] **Fail fast** (`MockOmopDataSourceConfig`) if any loadable `dev.properties` holds more than the shadow's
+  marker (checked before any bean), `omopDataSource` isn't the Oracle container, or the index root isn't under
+  `target/e2e-search-indices`.
+- [x] **First tests:** `PageSecurityIT` (protected pages redirect to login when logged out; an admin can open admin
+  pages); a context-start test (proves Oracle schema validation); a reflection test that every e2e `*IT` extends
+  `AbstractE2eTest` (else it gets a second, broken context). Done as `ContextStartIT`, `PageSecurityIT` (judge,
+  admin and person API pages logged out; dashboard, search indexing and user list as admin) and the unit test
+  `E2eClassesTest`.
+
+## Phase 2: Synthetic OMOP data and fixtures
+
+- [ ] **Generator** (`tools/omop-seed/` + README), run offline, never by `mvn` or CI:
+  - **Synthea** (pinned, CSV): fixed `-s`, `-cs`, `-r` (reference date) and state; about 10 people, living and
+    deceased.
+  - **ETL-Synthea** (pinned, `cdmVersion = "5.3"`) into a throwaway Postgres container. Vocabulary from Athena,
+    per developer; gitignored.
+  - **Export script:** applies the concept rule and writes Oracle `omop/seed-synthea.sql` (committed), with a
+    header listing the versions, seeds and reference date.
+- [ ] **`omop/seed-scenarios.sql`:** hand-written edge cases, loaded after the Synthea seed, with IDs clear of
+  Synthea's.
+- [ ] **Seed people.** Phase = when the rows are added. Record the Synthea `person_id`s for P1, P6 and P7.
+
+  | ID | Scenario | Source | Phase | In baseline pool / indexed |
+  |---|---|---|---|---|
+  | P1 | Typical: several visit types with all related row types | Synthea | 2 (notes 5) | Yes |
+  | P2 | Sparse: one visit, few rows, nulls in optional columns | hand | 2 | Yes |
+  | P3 | Search markers (below) | hand | 2 (notes 5) | Yes |
+  | P4 | HTML and `<script>` strings in `v-html` fields (`VisitList`, `VisitRelatedList`, `NoteList`, `PoolSummary`) | hand | 6 (notes 5) | Yes |
+  | P5 | No visits | hand | 2 | Yes |
+  | P6 | Has visits, but **in no baseline pool, so never indexed** | Synthea | 2 | **No** |
+  | P7 | Volume: hundreds of measurements; long and Unicode notes | Synthea | 2 (notes 5) | Yes |
+
+  **P3 markers.** The index uses the default analyzer and `simpleQueryString`: whole lower-cased tokens, prefixes
+  only via `*`. Needs:
+  - single-token markers (e.g. `zebrafish`), each in exactly one visit per field: condition, procedure,
+    observation, measurement and drug names, provider, care site, `visit_source_value` (note text in Phase 5);
+  - a mixed-case marker; a prefix case (`zebra%` → `zebra*`, `PersonController.wildcardQueryValue`);
+  - a marker shared with another person, to check results stay within one person;
+  - visits with no related rows, and with only one kind, for "With Data".
+- [ ] **Data rules** (D7; check in PR review):
+  - Synthea output is accepted as-is.
+  - **Concepts:** keep real IDs and names only for allowlisted open vocabularies (RxNorm, LOINC, OMOP-defined such
+    as Visit, Type, Gender, Race, Ethnicity). Remap the rest (SNOMED, CVX, CPT4, …) to IDs ≥ 2,000,000,000 with
+    generated names, rewriting matching `*_source_value`s. Commit only referenced concepts; include any LOINC
+    notice required.
+  - Hand-written rows use local concepts and obviously fake names ("Test Provider Alpha").
+  - Dates are relative to `refreshDate`.
+  - No real or de-identified patient data or note text.
+- [ ] **`e2e/support/AppFixtures`**, once per context:
+  - via the app repositories (like ogenda's `LookupListIT`), create an annotation schema with labels, a topic set,
+    topics, and a pool with a pool entry (`PoolEntry.documentId`) per seed person except P6;
+  - then build the index ([test setup rules](#hibernate-search-index)).
+  - Display configuration comes from Flyway; tests that change it restore it.
+
+## Phase 3: Core tests (in priority order)
+
+Phase 2 data only. With Phase 1's tests, this is the CI suite.
+
+- [ ] **Judging** (`judge.js`, `/judge/pool/{poolId}/topic/{topicId}`): `JudgmentShell` loads an entry;
+  `PersonSummary` shows P1's demographics and age from `refreshDate`.
+- [ ] **Browsing** (`OmopBrowser`, `VisitList`, `VisitTimeline`, `VisitRelatedList`, `GroupedList`): visits and
+  timeline render; a selected visit shows conditions, drugs and measurements (grouped), observations and
+  procedures; P2 and P5 show placeholders.
+- [ ] **Filtering** (P3): "With Data" shows exactly the visits with related rows; "any" finds a non-note marker
+  within one person; the condition filter covers SQL `LIKE`.
+- [ ] **Judgments** (`EntryJudgment`, `JudgeEntry`): a saved judgment survives a reload.
+
+## Phase 4: CI and documentation
+
+- [ ] Add a `run-playwright-tests` job to `.github/workflows/test-build.yaml` using
+  `OHSU-OCTRI/shared-workflows/.github/workflows/java-playwright.yaml@main`, `java_version: '21'`, no secrets.
+  Check the runner can pull Oracle Free and the time limit allows its startup.
+- [ ] README e2e section, adapted from ogenda's: running, `e2e.*` settings (`browser`, `headless`, `slow-mo`,
+  `output-dir`, `mysql-image`, `oracle-image`), traces, data rules. Note that traces and screenshots (`target/playwright-java`, uploaded by CI) are
+  safe only because all data is synthetic. First run downloads Chromium (~190 MiB, from `cdn.playwright.dev`;
+  version fixed by `playwright.version`); progress is hidden by Failsafe, so document pre-installing it
+  (`exec:java` with `com.microsoft.playwright.CLI install chromium`).
+- [ ] **Security-adjacent configuration** (README e2e section): how and why each safeguard works and what breaks
+  it, for developers. At least: the `dev.properties` shadow (never delete it, add keys or drop its `.gitignore`
+  exception); `@DynamicPropertySource` in `AbstractE2eTest` (every `*IT` extends it; any new OMOP, index or
+  external setting must be added there, or it falls back to a developer's config); the fail-fast guards; the
+  per-run index directory; no Spring Data REST OMOP endpoints; images pinned by multi-platform digest (Oracle,
+  MySQL, Ryuk in `testcontainers.properties`): how to update, never revert to bare tags. Source: [E2E-CONTAINER-PROPERTIES.md](E2E-CONTAINER-PROPERTIES.md),
+  Deviations, [Rules](#rules-for-keeping-real-data-out-apply-to-every-phase).
+- [ ] Update `CHANGELOG.md`.
+
+## Phase 5: Synthetic clinical notes (after CI is green)
+
+ETL-Synthea doesn't fill `note`.
+
+- [ ] **`omop/seed-notes.sql`:** invented text on visits of P1, P3, P4 and P7. Cover `NoteList.vue`
+  `preview`/`expand`: shorter than, exactly and longer than `previewSize`; very long; Unicode; markup (P4); the P3
+  note marker and a mixed-case marker.
+- [ ] Re-run Phase 3: notes change "With Data" and "any" results.
+
+## Phase 6: Extended tests (optional)
+
+- [ ] **Phase 2 data:**
+  - remaining `LIKE` filters (procedure, observation, measurement, medication); prefix and mixed-case markers;
+  - pins (`PinControl`): create, delete; another user's pin refused (`ForbiddenException`);
+  - display configuration: hiding a column or enabling a filter changes the tables;
+  - administration: `/admin/dashboard` (`AdminDashboard`, `PoolSummary`), `/admin/pool/merge` (`PoolMerge`),
+    annotation schema pages (`judge-control.js`, `annotation-admin.js`), judge vs. admin access;
+  - search index administration (`/admin/search_indexing`), in **one class**:
+    - a job records status and person count; deleting the index empties results; both refused while `STARTED`;
+    - a new pool entry for P6 isn't searchable until re-indexing (current behavior);
+    - afterwards, delete its pool entries and rebuild the baseline index;
+  - P4 markup in non-note fields (adds P4 to `seed-scenarios.sql`): renders as the team decides; no script runs;
+  - a small mocked tier: `page.route()` JSON for `/data/api/person/**` to reach error and loading states.
+- [ ] **Phase 5 notes:** `NoteList` rendering and preview/expand at each length boundary; the note filter and
+  "any" on note text; P4 markup in notes; P7 long and Unicode notes.
+
+## Rules for keeping real data out (apply to every phase)
+
+1. Never point tests at a configured OMOP source or add a mode that does. The `@DynamicPropertySource` overrides, the
+   `dev.properties` shadow and the fail-fast guards enforce this.
+2. Never read, purge or write the default `search_indices/` (it may index real notes). Never upload an index from
+   CI.
+3. No real or de-identified patient data in any committed file, log or fixture; follow the
+   [data rules](#phase-2-synthetic-omop-data-and-fixtures).
+
+## Hibernate Search index
+
+A Lucene index of `VisitOccurrence` with its conditions, observations, procedures, measurements, notes, drugs,
+provider and care site embedded. From code review, 2026-12-04.
+
+**What uses it.** Without an index these return nothing and raise **no error**:
+
+| Feature | Endpoint (`/data/api/person/summary/{id}/...`) | Code |
+|---|---|---|
+| "With Data" filter, loaded on **every judge page** | `visits_with_data` | `OmopBrowser.loadPerson` → `CustomVisitOccurrenceRepositoryImpl.findAllWithData` |
+| Note filter | `visits/filter/note?name=` | `searchNotes` |
+| "Any" filter | `visits/filter/any?name=` | `search` |
+
+Other filters use JPQL `LIKE`. **Unless the seed is indexed, most browsing tests give wrong results without
+failing.**
+
+**How it behaves:**
+- **On disk** at `search.backend-directory-root` (default `search_indices`). The schema is created at startup;
+  the index stays empty until the `Indexer` runs.
+- **Automatic indexing is on but unused:** it reacts only to OMOP saves through Hibernate, which the app never
+  makes. SQL inserts (the seed) aren't indexed.
+- **The app never writes OMOP data** (`service/omop/*` only reads), except possibly via the Spring Data REST
+  endpoints in [Findings](#findings-outside-the-plan).
+- **Only `SearchIndexJobController` changes the index:** `/admin/search_indexing/start` →
+  `Indexer.indexPersistedData(job, personIds)` (distinct `PoolEntry.documentId`s);
+  `/admin/search_indexing/delete_index` → `Indexer.deleteIndex()`. Both are refused while a job is `STARTED`.
+- **Each job purges all documents first** (`purgeAllOnStart(true)`), then indexes the given people. The purge
+  keeps the files, so an unreadable old format must be deleted by hand (`UPGRADING.md`); rule 1 avoids this.
+- **Runs in the background:** the `SearchIndexJob` later becomes `COMPLETED` or `FAILED`.
+- **Batches** of `search-indexing.batch-size` (900), as Oracle allows at most 1,000 `IN` values.
+- **Uploading or merging pools doesn't index new people;** an admin re-runs indexing, as in production.
+
+**Test setup rules:**
+1. **A new index directory per run** under `target/`: no real-data index, leftovers or Lucene lock conflicts.
+2. **Build once per context** in `AppFixtures`, after the baseline pool entries: `Indexer.indexPersistedData` with
+   a new `SearchIndexJob`, then poll for `COMPLETED`. Fail on `FAILED` or timeout.
+3. **Ordinary tests treat the index as read-only.** They may create pools for seed people but never start or delete
+   indexing; only the index administration class does, and it restores the baseline (Phase 6).
+4. **Never leave a job `STARTED`** (it blocks starts and deletes). A clean-up step marks leftovers `FAILED`.
+5. **Measure indexing time** and note it here; expect seconds.
+
+**Deferred:** testing several batches (e.g. `batch-size=2`) needs a second context. Cover it outside the browser
+suite, or decide later and record a deviation.
+
+## Oracle
+
+Resolve during Phases 1–2; record outcomes here or as deviations.
+
+- [ ] **Image:** `gvenzl/oracle-free:23-slim-faststart`, pinned by digest (third-party publisher; see Deviations).
+  Works on Apple Silicon (2026-12-08). Still to check: CI. Consider container reuse locally.
+- [x] **Identifier case:** no naming strategy needed; the default validates against the CDM's upper-case tables.
+- [x] **Schema:** the container user's; `omop.hibernate.default-schema` left blank.
+- [x] **Numeric types:** CDM `integer` and `float` validate against `Integer` and `Float` without
+  `OmopTypeContributor`.
+- [ ] **Seed SQL dialect** (generated and hand-written): `DATE`/`TIMESTAMP` literals or `TO_DATE`, single-row
+  `INSERT`s or `INSERT ALL`, no backticks. Check how init scripts run, their order and statement splitting. `schema.sql` runs as the
+  container's single init script; `;` splitting and `--` comments work. Seed files still open.
+- [ ] **`note.note_text` `CLOB`:** validates against `length = Integer.MAX_VALUE` (yes); indexes? (Phase 5)
+- [ ] **Indexer load:** `MassIndexer` (`idFetchSize(150)`, 4 loader threads) vs. the connection pool.
+- [ ] **Licence:** is Oracle Database Free acceptable in CI?
+
+## Findings outside the plan
+
+Not part of this work; may need tickets.
+
+- **OMOP repositories are exposed through Spring Data REST** (2026-12-04; unconfirmed on a running instance).
+  Every `repository/omop/*` has `@RepositoryRestResource`, so entities are served under `/api/*`. Reads skip
+  `DataRequestAuditingAspect` (it covers only `service.omop.*`), and `SecurityConfiguration` allows any
+  authenticated `POST`/`PUT`/`PATCH`; writes succeed if the OMOP account can write, and are indexed. Possible fix: `exported = false`, plus a test that `/api/person` is refused.
+  E2E tests must not use these endpoints.
+- **Stale docs** (2026-12-08): `README.md` gives the old indexing URL `/admin/search/init_index` (now
+  `/admin/search_indexing/start`); `src/test/resources/test-application.properties` sets `spring.datasource.url`,
+  which the app doesn't read, and nothing loads it.
+- **`NoteList` preview/expand disagree at exactly `previewSize`** (2026-12-08): `preview` adds the "…" icon, but
+  `expand` adds the collapse icon only when longer.
+
+## Deviations
+
+| Date | Section | Deviation | Reason |
+|---|---|---|---|
+| 2026-12-08 | Architecture, Phase 1 | `@OmopAnnotatorE2eTest` split into `@OctriE2eTest` and `@MockOmopDataSource` | Keep the ogenda copy close (D3); isolate app-specific OMOP setup. |
+| 2026-12-08 | D5, D7, Phase 2 | Seed from Synthea + ETL-Synthea plus hand-written cases; hybrid concepts; Synthea output accepted as-is | Realistic clinical structure without real data; user decision on rules. |
+| 2026-12-08 | Phases 3, 5, 6 | Phase 3 cut to core tests; notes deferred to Phase 5; other tests moved to optional Phase 6 | Smaller first pass on Phase 2 data, validated in CI first. |
+| 2026-12-08 | Phases 1, 2 | `omop/schema.sql` moved from Phase 2 to Phase 1 | `ddl-auto=validate` needs the OMOP tables before the app can start; user decision. |
+| 2026-12-08 | Architecture, Phase 1 | Container properties via `@DynamicPropertySource` in `AbstractE2eTest` (every `*IT` extends it), static containers, instead of `DynamicPropertyRegistrar` beans and annotation-only classes | Registrars apply after Tomcat has already built both data sources (and the index root); user chose option 3 of [E2E-CONTAINER-PROPERTIES.md](E2E-CONTAINER-PROPERTIES.md). |
+| 2026-12-08 | Phase 1, Rules | `dev.properties` hidden by a committed marker-only shadow plus a startup guard, not by blanking `spring.config.import` | A canary showed Boot still processes `application.properties`' own import. User chose the shadow: the overrides and guards already block real OMOP access; the shadow prevents future unset keys, side effects (e.g. mail) and per-developer behavior. |
+| 2026-12-08 | Oracle, Phase 1 | All container images pinned by digest, including Ryuk (it has the Docker socket) | `gvenzl/oracle-free` comes from a personal Docker Hub account; pinning blocks re-pointed tags. User chose this over Oracle's own `container-registry.oracle.com/database/free` (needs a custom container class, slower start), a mirrored registry, or PostgreSQL (reopens D2). |
+
+## Change log
+
+| Date | Change | Files | PR / commit |
+|---|---|---|---|
+| 2026-12-04 | Plan written: D1–D6, search index and OMOP write review, Oracle checklist, findings | `PLAYWRIGHT.md`, `CLAUDE.md`, `README.md` | |
+| 2026-12-08 | Clarified automatic indexing and index purge | `PLAYWRIGHT.md` | |
+| 2026-12-08 | Revised: annotation split, Synthea seed (D7), notes deferred, tests phased; shortened throughout | `PLAYWRIGHT.md`, `CLAUDE.md` | |
+| 2026-12-08 | Phase 1: Playwright 1.64.0, `spring-boot-testcontainers`, Testcontainers 2.0.5 MySQL and Oracle Free; `e2e` profile | `pom.xml` | |
+| 2026-12-08 | Phase 1: copied ogenda's `PlaywrightExtension`, `support/authlib/*`, `@OctriE2eTest`; `TestContainerConfig` with MySQL, Oracle Free and an `app.datasource.*` registrar | `src/test/java/org/octri/omop_annotator/{TestContainerConfig.java,e2e/}` | |
+| 2026-12-08 | Phase 1: `omop/schema.sql` (11 CDM v5.3 tables from OHDSI's Oracle DDL), loaded as the Oracle container's init script; full OHDSI source kept in `omop/` | `src/test/resources/omop/schema.sql`, `omop/OMOPCDM_oracle_5.3_ddl.sql`, `TestContainerConfig.java` | |
+| 2026-12-08 | Phase 1: `@MockOmopDataSource`, `MockOmopDataSourceConfig` (properties, fail-fast guard), `AbstractE2eTest`, `ContextStartIT`; static containers; decision record | `e2e/`, `TestContainerConfig.java`, `E2E-CONTAINER-PROPERTIES.md` | |
+| 2026-12-08 | Phase 1: `dev.properties` shadow and startup guard; Phase 4 security documentation item | `src/test/resources/dev.properties`, `.gitignore`, `MockOmopDataSource.java`, `MockOmopDataSourceConfig.java`, `ContextStartIT.java`, `PLAYWRIGHT.md` | |
+| 2026-12-08 | Container images configurable (`e2e.mysql-image`, `e2e.oracle-image`; `PlaywrightExtension.setting` made public); comments shortened; `CLAUDE.md` brevity rule covers code comments | `TestContainerConfig.java`, `PlaywrightExtension.java`, `e2e/`, `src/test/resources/`, `CLAUDE.md` | |
+| 2026-12-08 | Images pinned by multi-platform digest: Oracle, MySQL, Ryuk | `TestContainerConfig.java`, `src/test/resources/testcontainers.properties`, `PLAYWRIGHT.md` | |
+| 2026-12-08 | Phase 1: `UnauthenticatedAccessIT`, `E2eClassesTest`; Oracle checklist outcomes; Phase 1 done | `e2e/`, `PLAYWRIGHT.md` | |
+| 2026-12-10 | `UnauthenticatedAccessIT` renamed `PageSecurityIT`; admin access test | `e2e/PageSecurityIT.java`, `PLAYWRIGHT.md` | |

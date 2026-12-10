@@ -13,6 +13,8 @@
 
 .env
 dev.properties
+# Committed e2e shadow: hides a developer's dev.properties from the test classpath
+!src/test/resources/dev.properties
 docker_data/
 .mvn/
 mvnw

@@ -11,7 +11,8 @@ OMOP Annotator: a Spring Boot 4 / Java 21 app with Mustache pages and Vue 3 comp
     **sensitive patient data**.
   - Neither uses `spring.datasource.*`, so `@ServiceConnection` and Boot's datasource auto-configuration don't
     apply.
-- `application.properties` imports `optional:dev.properties`, which may hold real OMOP credentials.
+- Under profile `local` only, `application.properties` imports `./dev.properties` (next to `pom.xml`), which may
+  hold real OMOP credentials. Tests must never activate `local`.
 - **Search:** Hibernate Search (Lucene) indexes OMOP visits. Only the admin indexing job fills the index; when it's
   empty, the "With Data", note and "any" filters return nothing, without an error.
 - **Commands:**

@@ -40,7 +40,7 @@ mvn -Pe2e verify  (Failsafe runs **/e2e/**/*IT.java)
    │                          omop.datasource.* → Oracle (schema.sql + seed-*.sql), dialect, fixed refreshDate,
    │                          per-run index dir. See E2E-CONTAINER-PROPERTIES.md
    ├─ @OctriE2eTest         from ogenda: random port, table login, LDAP off, PlaywrightExtension
-   ├─ @MockOmopDataSource   fail-fast guards (dev.properties shadow, OMOP URL, index dir)
+   ├─ @MockOmopDataSource   fail-fast guards (no dev.properties, OMOP URL, index dir)
    ├─ PlaywrightExtension          shared browser; page per test; trace and screenshot on failure
    ├─ TestAccountSessionExtension  seeded account and logged-in session per role
    └─ AppFixtures                  baseline topics, pools and pool entries; builds the index once
@@ -76,11 +76,10 @@ Done when the app starts against both containers and a logged-out access test pa
   - `omop.data.refreshDate` = the Synthea reference date (ages are calculated from it);
   - `search.backend-directory-root` = a new directory per run (e.g. `target/e2e-search-indices/<run id>`).
 
-  `dev.properties` (possibly real credentials) is hidden by a committed, marker-only shadow in `src/test/resources`
-  (`.gitignore` exception); test classes come first on the classpath. Blanking `spring.config.import` was tried and
-  doesn't work (see Deviations).
-- [x] **Fail fast** (`MockOmopDataSourceConfig`) if any loadable `dev.properties` holds more than the shadow's
-  marker (checked before any bean), `omopDataSource` isn't the Oracle container, or the index root isn't under
+  `dev.properties` (possibly real credentials) is imported only under profile `local`, from `file:./`, so tests
+  never load it (see Deviations).
+- [x] **Fail fast** (`MockOmopDataSourceConfig`) if profile `local` is active or a `dev.properties` source is loaded
+  (checked before any bean), `omopDataSource` isn't the Oracle container, or the index root isn't under
   `target/e2e-search-indices`.
 - [x] **First tests:** `PageSecurityIT` (protected pages redirect to login when logged out; an admin can open admin
   pages); a context-start test (proves Oracle schema validation); a reflection test that every e2e `*IT` extends
@@ -157,8 +156,8 @@ Phase 2 data only. With Phase 1's tests, this is the CI suite.
   version fixed by `playwright.version`); progress is hidden by Failsafe, so document pre-installing it
   (`exec:java` with `com.microsoft.playwright.CLI install chromium`).
 - [ ] **Security-adjacent configuration** (README e2e section): how and why each safeguard works and what breaks
-  it, for developers. At least: the `dev.properties` shadow (never delete it, add keys or drop its `.gitignore`
-  exception); `@DynamicPropertySource` in `AbstractE2eTest` (every `*IT` extends it; any new OMOP, index or
+  it, for developers. At least: `dev.properties` only under profile `local` and off the classpath (never activate
+  `local` in tests or move the import back to `application.properties`' default document); `@DynamicPropertySource` in `AbstractE2eTest` (every `*IT` extends it; any new OMOP, index or
   external setting must be added there, or it falls back to a developer's config); the fail-fast guards; the
   per-run index directory; no Spring Data REST OMOP endpoints; images pinned by multi-platform digest (Oracle,
   MySQL, Ryuk in `testcontainers.properties`): how to update, never revert to bare tags. Source: [E2E-CONTAINER-PROPERTIES.md](E2E-CONTAINER-PROPERTIES.md),
@@ -193,8 +192,8 @@ ETL-Synthea doesn't fill `note`.
 
 ## Rules for keeping real data out (apply to every phase)
 
-1. Never point tests at a configured OMOP source or add a mode that does. The `@DynamicPropertySource` overrides, the
-   `dev.properties` shadow and the fail-fast guards enforce this.
+1. Never point tests at a configured OMOP source or add a mode that does. The `@DynamicPropertySource` overrides and the
+   fail-fast guards enforce this; tests never load `dev.properties` (profile `local` only).
 2. Never read, purge or write the default `search_indices/` (it may index real notes). Never upload an index from
    CI.
 3. No real or de-identified patient data in any committed file, log or fixture; follow the
@@ -275,6 +274,9 @@ Not part of this work; may need tickets.
   which the app doesn't read, and nothing loads it.
 - **`NoteList` preview/expand disagree at exactly `previewSize`** (2026-12-08): `preview` adds the "…" icon, but
   `expand` adds the collapse icon only when longer.
+- **`dev.properties` was packaged into the jar** (2026-12-10; fixed): the classpath import meant a developer's
+  `src/main/resources/dev.properties` went into `omop_annotator.jar` and the Docker image. Now `file:./`, profile
+  `local`.
 
 ## Deviations
 
@@ -285,7 +287,8 @@ Not part of this work; may need tickets.
 | 2026-12-08 | Phases 3, 5, 6 | Phase 3 cut to core tests; notes deferred to Phase 5; other tests moved to optional Phase 6 | Smaller first pass on Phase 2 data, validated in CI first. |
 | 2026-12-08 | Phases 1, 2 | `omop/schema.sql` moved from Phase 2 to Phase 1 | `ddl-auto=validate` needs the OMOP tables before the app can start; user decision. |
 | 2026-12-08 | Architecture, Phase 1 | Container properties via `@DynamicPropertySource` in `AbstractE2eTest` (every `*IT` extends it), static containers, instead of `DynamicPropertyRegistrar` beans and annotation-only classes | Registrars apply after Tomcat has already built both data sources (and the index root); user chose option 3 of [E2E-CONTAINER-PROPERTIES.md](E2E-CONTAINER-PROPERTIES.md). |
-| 2026-12-08 | Phase 1, Rules | `dev.properties` hidden by a committed marker-only shadow plus a startup guard, not by blanking `spring.config.import` | A canary showed Boot still processes `application.properties`' own import. User chose the shadow: the overrides and guards already block real OMOP access; the shadow prevents future unset keys, side effects (e.g. mail) and per-developer behavior. |
+| 2026-12-08 | Phase 1, Rules | `dev.properties` hidden by a committed marker-only shadow plus a startup guard, not by blanking `spring.config.import` | A canary showed Boot still processes `application.properties`' own import. User chose the shadow: the overrides and guards already block real OMOP access; the shadow prevents future unset keys, side effects (e.g. mail) and per-developer behavior. Superseded 2026-12-10. |
+| 2026-12-10 | Phase 1, Rules | Shadow replaced: `application.properties` imports `file:./dev.properties` only under profile `local`; guard fails if `local` is active or a `dev.properties` source loads | Review: the overrides and guards, not the shadow, block real OMOP access; the shadow only kept other settings out. The profile does that with no committed masking file and also keeps credentials out of the jar. User decision. |
 | 2026-12-08 | Oracle, Phase 1 | All container images pinned by digest, including Ryuk (it has the Docker socket) | `gvenzl/oracle-free` comes from a personal Docker Hub account; pinning blocks re-pointed tags. User chose this over Oracle's own `container-registry.oracle.com/database/free` (needs a custom container class, slower start), a mirrored registry, or PostgreSQL (reopens D2). |
 
 ## Change log
@@ -304,3 +307,5 @@ Not part of this work; may need tickets.
 | 2026-12-08 | Images pinned by multi-platform digest: Oracle, MySQL, Ryuk | `TestContainerConfig.java`, `src/test/resources/testcontainers.properties`, `PLAYWRIGHT.md` | |
 | 2026-12-08 | Phase 1: `UnauthenticatedAccessIT`, `E2eClassesTest`; Oracle checklist outcomes; Phase 1 done | `e2e/`, `PLAYWRIGHT.md` | |
 | 2026-12-10 | `UnauthenticatedAccessIT` renamed `PageSecurityIT`; admin access test | `e2e/PageSecurityIT.java`, `PLAYWRIGHT.md` | |
+| 2026-12-10 | `dev.properties` shadow replaced by profile `local` import from `file:./`; guard and `ContextStartIT` updated; `ApplicationPropertiesTest` checks the profile document split | `application.properties`, `ApplicationPropertiesTest.java`, `.gitignore`, `src/test/resources/dev.properties` (deleted), `MockOmopDataSourceConfig.java`, `ContextStartIT.java`, `RUNNING.md`, `CHANGELOG.md`, `CLAUDE.md`, `PLAYWRIGHT.md` | |
+| 2026-12-10 | `env.sample` sets `SPRING_PROFILES_ACTIVE=local` for IDE launches that read `.env` | `env.sample`, `RUNNING.md` | |

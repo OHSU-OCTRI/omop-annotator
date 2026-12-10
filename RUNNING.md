@@ -16,6 +16,14 @@ The simplest way to set up data sources and other configuration for the applicat
 
 `java -jar omop_annotator.jar --spring.config.location=classpath:/application.properties,file:///Users/home/Annotator/override.properties`
 
+### Local development
+
+Put local settings in `./dev.properties`, next to `pom.xml` (gitignored), and run with profile `local`, e.g.
+`SPRING_PROFILES_ACTIVE=local mvn spring-boot:run`. It isn't read otherwise, and isn't packaged into the jar. If
+yours is `src/main/resources/dev.properties`, move it to `./dev.properties`. `env.sample` sets the profile, so copying
+that to your `.env` should cause your IDE to launch with it (e.g. VS Code `"envFile": "${workspaceFolder}/.env"` in
+`launch.json`) uses it.
+
 After the jar is running, the app can be found at the context path provided. For a local instance, this would be:
 
 ```

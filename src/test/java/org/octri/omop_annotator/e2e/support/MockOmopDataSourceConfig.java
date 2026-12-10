@@ -1,8 +1,6 @@
 package org.octri.omop_annotator.e2e.support;
 
-import java.io.IOException;
 import java.nio.file.Path;
-import java.util.Set;
 import java.util.UUID;
 
 import org.octri.omop_annotator.TestContainerConfig;
@@ -11,10 +9,7 @@ import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.ConfigurableEnvironment;
-import org.springframework.core.env.EnumerablePropertySource;
 import org.springframework.core.env.Environment;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.core.io.support.PropertiesLoaderUtils;
 import org.springframework.test.context.DynamicPropertyRegistry;
 
 import com.zaxxer.hikari.HikariDataSource;
@@ -45,39 +40,25 @@ public class MockOmopDataSourceConfig {
 		registry.add("search.backend-directory-root", () -> SEARCH_INDEX_ROOT);
 	}
 
-	/** The only key allowed in the committed {@code src/test/resources/dev.properties} shadow. */
-	public static final String DEV_PROPERTIES_MARKER = "e2e.dev-properties-shadow";
+	/** Profile that imports a developer's {@code dev.properties} (see {@code application.properties}). */
+	public static final String LOCAL_PROFILE = "local";
 
-	/**
-	 * Runs before any bean is created. Checks the classpath resource as well as the property source, so it doesn't
-	 * rely on Boot's property source names alone.
-	 */
+	/** Runs before any bean is created. */
 	@Bean
 	public static BeanFactoryPostProcessor devPropertiesGuard() {
 		return beanFactory -> {
-			var shadow = new ClassPathResource("dev.properties");
-			try {
-				Set<String> keys = PropertiesLoaderUtils.loadProperties(shadow).stringPropertyNames();
-				requireOnlyMarker(keys, shadow.getURL().toString());
-			} catch (IOException e) {
-				throw new IllegalStateException("E2E tests need the committed dev.properties shadow in "
-						+ "src/test/resources (see .gitignore)", e);
+			var environment = beanFactory.getBean(ConfigurableEnvironment.class);
+			if (environment.matchesProfiles(LOCAL_PROFILE)) {
+				throw new IllegalStateException("E2E tests must not run with profile '" + LOCAL_PROFILE
+						+ "', which loads dev.properties; unset SPRING_PROFILES_ACTIVE");
 			}
-			beanFactory.getBean(ConfigurableEnvironment.class).getPropertySources().stream()
+			environment.getPropertySources().stream()
 					.filter(source -> source.getName().contains("dev.properties"))
-					.forEach(source -> requireOnlyMarker(
-							source instanceof EnumerablePropertySource<?> enumerable
-									? Set.of(enumerable.getPropertyNames())
-									: Set.of(),
-							source.getName()));
+					.findAny()
+					.ifPresent(source -> {
+						throw new IllegalStateException("E2E tests must not load dev.properties: " + source.getName());
+					});
 		};
-	}
-
-	private static void requireOnlyMarker(Set<String> keys, String where) {
-		if (!keys.equals(Set.of(DEV_PROPERTIES_MARKER))) {
-			throw new IllegalStateException("E2E tests must load only the committed dev.properties shadow, but "
-					+ where + " has keys " + keys);
-		}
 	}
 
 	/** Runs before the OMOP entity manager connects or opens the index. */

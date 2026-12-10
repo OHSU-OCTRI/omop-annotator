@@ -26,8 +26,10 @@ class ContextStartIT extends AbstractE2eTest {
 	private PersonRepository personRepository;
 
 	@Test
-	void devPropertiesIsTheShadow() {
-		assertThat(environment.getProperty(MockOmopDataSourceConfig.DEV_PROPERTIES_MARKER)).isEqualTo("true");
+	void devPropertiesIsNotLoaded() {
+		assertThat(environment.matchesProfiles(MockOmopDataSourceConfig.LOCAL_PROFILE)).isFalse();
+		assertThat(environment.getPropertySources().stream().map(source -> source.getName()))
+				.noneMatch(name -> name.contains("dev.properties"));
 	}
 
 	@Test

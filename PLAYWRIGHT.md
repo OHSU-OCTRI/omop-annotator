@@ -82,10 +82,11 @@ Done when the app starts against both containers and a logged-out access test pa
 - [x] **Fail fast** (`MockOmopDataSourceConfig`) if any loadable `dev.properties` holds more than the shadow's
   marker (checked before any bean), `omopDataSource` isn't the Oracle container, or the index root isn't under
   `target/e2e-search-indices`.
-- [x] **First tests:** `UnauthenticatedAccessIT` (protected pages redirect to login); a context-start test (proves
-  Oracle schema validation); a reflection test that every e2e `*IT` extends `AbstractE2eTest` (else it gets a
-  second, broken context). Done as `ContextStartIT`, `UnauthenticatedAccessIT` (judge, admin and person API pages)
-  and the unit test `E2eClassesTest`.
+- [x] **First tests:** `PageSecurityIT` (protected pages redirect to login when logged out; an admin can open admin
+  pages); a context-start test (proves Oracle schema validation); a reflection test that every e2e `*IT` extends
+  `AbstractE2eTest` (else it gets a second, broken context). Done as `ContextStartIT`, `PageSecurityIT` (judge,
+  admin and person API pages logged out; dashboard, search indexing and user list as admin) and the unit test
+  `E2eClassesTest`.
 
 ## Phase 2: Synthetic OMOP data and fixtures
 
@@ -302,3 +303,4 @@ Not part of this work; may need tickets.
 | 2026-12-08 | Container images configurable (`e2e.mysql-image`, `e2e.oracle-image`; `PlaywrightExtension.setting` made public); comments shortened; `CLAUDE.md` brevity rule covers code comments | `TestContainerConfig.java`, `PlaywrightExtension.java`, `e2e/`, `src/test/resources/`, `CLAUDE.md` | |
 | 2026-12-08 | Images pinned by multi-platform digest: Oracle, MySQL, Ryuk | `TestContainerConfig.java`, `src/test/resources/testcontainers.properties`, `PLAYWRIGHT.md` | |
 | 2026-12-08 | Phase 1: `UnauthenticatedAccessIT`, `E2eClassesTest`; Oracle checklist outcomes; Phase 1 done | `e2e/`, `PLAYWRIGHT.md` | |
+| 2026-12-10 | `UnauthenticatedAccessIT` renamed `PageSecurityIT`; admin access test | `e2e/PageSecurityIT.java`, `PLAYWRIGHT.md` | |

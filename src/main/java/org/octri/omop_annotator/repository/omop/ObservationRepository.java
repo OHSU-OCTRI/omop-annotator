@@ -6,14 +6,12 @@ import org.octri.omop_annotator.domain.omop.Observation;
 import org.octri.omop_annotator.view.ObservationRow;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.ListCrudRepository;
-import org.springframework.data.rest.core.annotation.RepositoryRestResource;
 
 /**
  * NOTE: Avoid using Repositories directly. To ensure proper request logging and access control,
  * implement a Service class that wraps the repository and use that to manipulate domain entities
  * instead.
  */
-@RepositoryRestResource(path = "observation")
 public interface ObservationRepository extends ListCrudRepository<Observation, Integer> {
 
 	static final String query = "select obs.id as id, obs.person.id as person, obsConcept.name as observation,"

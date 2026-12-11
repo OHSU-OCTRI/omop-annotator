@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Reindex required as part of Spring Boot 4 upgrade (OA-203)
 
+### Removed
+
+- Remove `spring.data.rest.base-path` configuration and explicitly disable its autoconfiguration to prevent exposing sensitive data (OA-207)
+
 ### Dependencies
 
 - Run `npm audit fix`

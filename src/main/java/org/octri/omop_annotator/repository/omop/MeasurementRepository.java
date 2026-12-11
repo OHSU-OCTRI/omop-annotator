@@ -6,14 +6,12 @@ import org.octri.omop_annotator.domain.omop.Measurement;
 import org.octri.omop_annotator.view.MeasurementRow;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.ListCrudRepository;
-import org.springframework.data.rest.core.annotation.RepositoryRestResource;
 
 /**
  * NOTE: Avoid using Repositories directly. To ensure proper request logging and access control,
  * implement a Service class that wraps the repository and use that to manipulate domain entities
  * instead.
  */
-@RepositoryRestResource(path = "measurement")
 public interface MeasurementRepository extends ListCrudRepository<Measurement, Integer> {
 
 	static final String query = "select m.id as id, m.person.id as person, measurementConcept.name as measurement,"

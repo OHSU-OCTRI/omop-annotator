@@ -30,12 +30,12 @@ public class MockOmopDataSourceConfig {
 			.toString();
 
 	public static void registerOmopDataSource(DynamicPropertyRegistry registry) {
-		var oracle = TestContainerConfig.ORACLE;
-		registry.add("omop.datasource.url", oracle::getJdbcUrl);
-		registry.add("omop.datasource.username", oracle::getUsername);
-		registry.add("omop.datasource.password", oracle::getPassword);
-		registry.add("omop.datasource.driver-class-name", oracle::getDriverClassName);
-		registry.add("omop.hibernate.dialect", () -> "org.hibernate.dialect.OracleDialect");
+		var omop = TestContainerConfig.OMOP;
+		registry.add("omop.datasource.url", omop::getJdbcUrl);
+		registry.add("omop.datasource.username", omop::getUsername);
+		registry.add("omop.datasource.password", omop::getPassword);
+		registry.add("omop.datasource.driver-class-name", omop::getDriverClassName);
+		registry.add("omop.hibernate.dialect", () -> "org.hibernate.dialect.PostgreSQLDialect");
 		registry.add("omop.data.refreshDate", () -> REFRESH_DATE);
 		registry.add("search.backend-directory-root", () -> SEARCH_INDEX_ROOT);
 	}
@@ -70,7 +70,7 @@ public class MockOmopDataSourceConfig {
 			@Override
 			public Object postProcessBeforeInitialization(Object bean, String beanName) {
 				if ("omopDataSource".equals(beanName)) {
-					String expected = TestContainerConfig.ORACLE.getJdbcUrl();
+					String expected = TestContainerConfig.OMOP.getJdbcUrl();
 					String actual = bean instanceof HikariDataSource hikari ? hikari.getJdbcUrl() : null;
 					if (!expected.equals(actual)) {
 						throw new IllegalStateException("E2E tests must use the synthetic OMOP container ("

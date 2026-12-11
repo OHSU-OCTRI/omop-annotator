@@ -9,10 +9,10 @@ import org.octri.omop_annotator.e2e.support.MockOmopDataSourceConfig;
 import org.octri.omop_annotator.repository.omop.PersonRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.ConfigurableEnvironment;
-import org.testcontainers.oracle.OracleContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Starting at all proves the CDM schema passes Hibernate validation on Oracle.
+ * Starting at all proves the CDM schema passes Hibernate validation on PostgreSQL.
  */
 class ContextStartIT extends AbstractE2eTest {
 
@@ -20,14 +20,14 @@ class ContextStartIT extends AbstractE2eTest {
 	private ConfigurableEnvironment environment;
 
 	@Autowired
-	private OracleContainer oracle;
+	private PostgreSQLContainer omop;
 
 	@Autowired
 	private PersonRepository personRepository;
 
 	@Test
-	void omopDataSourceIsTheOracleContainer() {
-		assertThat(environment.getProperty("omop.datasource.url")).isEqualTo(oracle.getJdbcUrl());
+	void omopDataSourceIsTheOmopContainer() {
+		assertThat(environment.getProperty("omop.datasource.url")).isEqualTo(omop.getJdbcUrl());
 	}
 
 	@Test

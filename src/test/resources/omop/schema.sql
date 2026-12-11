@@ -1,5 +1,5 @@
--- OMOP CDM v5.3 Oracle DDL for the mapped tables; e2e test container only.
--- From OHDSI CommonDataModel v5.3.2, inst/ddl/5.3/oracle/OMOPCDM_oracle_5.3_ddl.sql
+-- OMOP CDM v5.3 PostgreSQL DDL for the mapped tables; e2e test container only.
+-- From OHDSI CommonDataModel v5.3.2, inst/ddl/5.3/postgresql/OMOPCDM_postgresql_5.3_ddl.sql
 -- (https://github.com/OHDSI/CommonDataModel, Apache 2.0). Unmapped tables and the @cdmDatabaseSchema. prefix removed.
 
 CREATE TABLE PERSON (
@@ -71,9 +71,9 @@ CREATE TABLE DRUG_EXPOSURE (
 			drug_type_concept_id integer NOT NULL,
 			stop_reason varchar(20) NULL,
 			refills integer NULL,
-			quantity float NULL,
+			quantity NUMERIC NULL,
 			days_supply integer NULL,
-			sig CLOB NULL,
+			sig TEXT NULL,
 			route_concept_id integer NULL,
 			lot_number varchar(50) NULL,
 			provider_id integer NULL,
@@ -109,11 +109,11 @@ CREATE TABLE MEASUREMENT (
 			measurement_time varchar(10) NULL,
 			measurement_type_concept_id integer NOT NULL,
 			operator_concept_id integer NULL,
-			value_as_number float NULL,
+			value_as_number NUMERIC NULL,
 			value_as_concept_id integer NULL,
 			unit_concept_id integer NULL,
-			range_low float NULL,
-			range_high float NULL,
+			range_low NUMERIC NULL,
+			range_high NUMERIC NULL,
 			provider_id integer NULL,
 			visit_occurrence_id integer NULL,
 			visit_detail_id integer NULL,
@@ -129,7 +129,7 @@ CREATE TABLE OBSERVATION (
 			observation_date date NOT NULL,
 			observation_datetime TIMESTAMP NULL,
 			observation_type_concept_id integer NOT NULL,
-			value_as_number float NULL,
+			value_as_number NUMERIC NULL,
 			value_as_string varchar(60) NULL,
 			value_as_concept_id Integer NULL,
 			qualifier_concept_id integer NULL,
@@ -150,7 +150,7 @@ CREATE TABLE NOTE (
 			note_type_concept_id integer NOT NULL,
 			note_class_concept_id integer NOT NULL,
 			note_title varchar(250) NULL,
-			note_text CLOB NOT NULL,
+			note_text TEXT NOT NULL,
 			encoding_concept_id integer NOT NULL,
 			language_concept_id integer NOT NULL,
 			provider_id integer NULL,

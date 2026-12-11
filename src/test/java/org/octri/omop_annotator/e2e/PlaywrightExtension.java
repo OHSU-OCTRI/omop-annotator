@@ -168,7 +168,7 @@ public class PlaywrightExtension implements AfterEachCallback, ParameterResolver
 	 * Reads a system property, then the matching environment variable (upper case, with {@code .} and {@code -}
 	 * replaced by {@code _}), falling back to a default when neither is set or both are blank.
 	 */
-	public static String setting(String key, String defaultValue) {
+	private static String setting(String key, String defaultValue) {
 		String value = System.getProperty(key);
 		if (value == null || value.isBlank()) {
 			value = System.getenv(key.toUpperCase().replaceAll("[.-]", "_"));

@@ -50,5 +50,5 @@ So every container property must be set before the context starts.
 With 1 or 3, the containers are static and shared by the whole JVM (Ryuk removes them at exit), so a second context
 would reuse them. `E2eClassesTest` prevents second contexts.
 
-The guards in `MockOmopDataSourceConfig` check the result: `omopDataSource` must be the Oracle container, and the
+The guards in `MockOmopDataSourceConfig` check the result: `omopDataSource` must be the OMOP container, and the
 index root must be under `target/e2e-search-indices`.

@@ -50,7 +50,7 @@ test infrastructure, OMOP seed data or search index work.**
   - for any departure from the plan, add a row to **Deviations** with the reason, and fix the affected plan text
     so the document stays consistent (the plan describes what we intend now; Deviations explains how it changed);
   - add a row to **Change log** for each repository change (files, plus PR or commit if known);
-  - record outcomes of open items (the Oracle checklist, indexing time) in place;
+  - record outcomes of open items (the PostgreSQL checklist, indexing time) in place;
   - add new code-review discoveries that aren't in scope to **Findings outside the plan**.
 - **Ask before deviating** when a change would alter a decision, the data rules, or the single shared Spring
   context design.

@@ -20,8 +20,13 @@ When you open the project for the first time with Visual Studio Code, it should 
 Copy `env.sample` to `.env` and update as needed. At a minimum, you should update `.env` to set the OMOP data source connection parameters.
 
 - `OMOP_DATASOURCE_URL`
+- `OMOP_DATASOURCE_DRIVERCLASSNAME`
 - `OMOP_DATASOURCE_USERNAME`
 - `OMOP_DATASOURCE_PASSWORD`
+- `OMOP_HIBERNATE_DIALECT` (recommended; detected from the database if unset)
+
+`.env` is read by Docker Compose and VS Code, but not by `mvn spring-boot:run`. See "Local development" in
+[RUNNING.md](./RUNNING.md#local-development) for more guidance.
 
 You should also configure the authentication system properties as needed. See the "LDAP authentication" and "table-based authentication" sections of `env.sample`.
 
@@ -73,6 +78,9 @@ Add the following annotations to your test class which will bring up a full appl
 ## End-to-end testing plan
 
 The plan for adding Playwright end-to-end tests lives in [docs/PLAYWRIGHT.md](./docs/PLAYWRIGHT.md). Claude Code also loads it as context in new sessions (see [CLAUDE.md](./CLAUDE.md)). When you edit it, keep its section headings and table layouts, update the **Status** line, and edit the plan text in place so it describes the current intent. Record why the plan changed as a row under **Deviations** and repository changes under **Change log**.
+
+The tests keep real OMOP data out with several safeguards (profile `local`, the `AbstractE2eTest` base class,
+startup guards). [docs/E2E-SAFEGUARDS.md](./docs/E2E-SAFEGUARDS.md) explains each one and what would break it.
 
 ## Flyway Migrations
 

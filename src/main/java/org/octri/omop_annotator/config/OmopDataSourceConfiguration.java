@@ -20,6 +20,7 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.util.StringUtils;
 
 /**
  * Configuration for the data source that stores OMOP domain entities.
@@ -46,6 +47,10 @@ public class OmopDataSourceConfiguration {
 	public DataSource omopDataSource() {
 		log.info("Creating OMOP data source");
 		DataSourceProperties dataSourceProps = omopDataSourceProperties();
+		requireSetting("omop.datasource.url", dataSourceProps.getUrl());
+		requireSetting("omop.datasource.driver-class-name", dataSourceProps.getDriverClassName());
+		requireSetting("omop.datasource.username", dataSourceProps.getUsername());
+		requireSetting("omop.datasource.password", dataSourceProps.getPassword());
 		return DataSourceBuilder
 				.create()
 				.driverClassName(dataSourceProps.getDriverClassName())
@@ -53,6 +58,18 @@ public class OmopDataSourceConfiguration {
 				.username(dataSourceProps.getUsername())
 				.password(dataSourceProps.getPassword())
 				.build();
+	}
+
+	/**
+	 * Without these, startup fails with obscure driver or login errors. The dialect stays optional: Hibernate detects
+	 * it when it can connect.
+	 */
+	private static void requireSetting(String name, String value) {
+		if (!StringUtils.hasText(value)) {
+			String envName = name.replace("-", "").replace('.', '_').toUpperCase();
+			throw new IllegalStateException(name + " is not set. Put it in src/main/resources/dev.properties and run "
+					+ "with profile 'local', or set " + envName + ". Note that mvn spring-boot:run doesn't read .env.");
+		}
 	}
 
 	@Bean

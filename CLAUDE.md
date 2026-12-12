@@ -11,8 +11,8 @@ OMOP Annotator: a Spring Boot 4 / Java 21 app with Mustache pages and Vue 3 comp
     **sensitive patient data**.
   - Neither uses `spring.datasource.*`, so `@ServiceConnection` and Boot's datasource auto-configuration don't
     apply.
-- Under profile `local` only, `application.properties` imports `./dev.properties` (next to `pom.xml`), which may
-  hold real OMOP credentials. Tests must never activate `local`.
+- Under profile `local` only, `application-local.properties` imports `src/main/resources/dev.properties` as a file
+  (`pom.xml` keeps it off the classpath); it may hold real OMOP credentials. Tests must never activate `local`.
 - **Search:** Hibernate Search (Lucene) indexes OMOP visits. Only the admin indexing job fills the index; when it's
   empty, the "With Data", note and "any" filters return nothing, without an error.
 - **Commands:**
@@ -45,6 +45,8 @@ test infrastructure, OMOP seed data or search index work.**
 - **Testcontainers: `docs/E2E-CONTAINER-PROPERTIES.md`.** Read it before changing the containers,
   `AbstractE2eTest` or the properties it sets, or anything the app reads while building its data sources or index.
   Keep it accurate in the same change.
+- **Safeguards: `docs/E2E-SAFEGUARDS.md`** explains each real-data safeguard to developers. Update it in the same
+  change when one is added, changed or removed.
 - **Keep it current in the same change as the code:**
   - tick checklist items and update the **Status** line when a phase finishes;
   - for any departure from the plan, add a row to **Deviations** with the reason, and fix the affected plan text

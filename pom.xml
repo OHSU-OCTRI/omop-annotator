@@ -277,6 +277,31 @@
 	<build>
 		<!-- Build without version number; only affects JAR file in /target. -->
 		<finalName>${project.artifactId}</finalName>
+		<!--
+			Replaces the parent's resources (a <resources> block can't add to them):
+			Entry 1 filters only application* files; entry 2 copies the rest unfiltered. 
+			Added: dev.properties (may hold real credentials) is excluded, so it never reaches target/classes, the jar or tests.
+		-->
+		<resources>
+			<resource>
+				<directory>${basedir}/src/main/resources</directory>
+				<filtering>true</filtering>
+				<includes>
+					<include>**/application*.yml</include>
+					<include>**/application*.yaml</include>
+					<include>**/application*.properties</include>
+				</includes>
+			</resource>
+			<resource>
+				<directory>${basedir}/src/main/resources</directory>
+				<excludes>
+					<exclude>**/application*.yml</exclude>
+					<exclude>**/application*.yaml</exclude>
+					<exclude>**/application*.properties</exclude>
+					<exclude>dev.properties</exclude>
+				</excludes>
+			</resource>
+		</resources>
 		<plugins>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>

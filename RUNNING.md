@@ -18,11 +18,21 @@ The simplest way to set up data sources and other configuration for the applicat
 
 ### Local development
 
-Put local settings in `./dev.properties`, next to `pom.xml` (gitignored), and run with profile `local`, e.g.
-`SPRING_PROFILES_ACTIVE=local mvn spring-boot:run`. It isn't read otherwise, and isn't packaged into the jar. If
-yours is `src/main/resources/dev.properties`, move it to `./dev.properties`. `env.sample` sets the profile, so copying
-that to your `.env` should cause your IDE to launch with it (e.g. VS Code `"envFile": "${workspaceFolder}/.env"` in
-`launch.json`) uses it.
+Local settings go in `.env` (copied from `env.sample`), `src/main/resources/dev.properties`, or both; both are
+gitignored. `dev.properties` is read only with profile `local`, and is never packaged into the jar. What each way of
+running reads:
+
+| How you run | `.env` | `dev.properties` |
+|---|---|---|
+| `docker compose up` | Only the variables listed in `docker-compose.yml` | No |
+| VS Code (`launch.json` has `"envFile"`) | All | Yes: `env.sample` sets `SPRING_PROFILES_ACTIVE=local` |
+| `mvn spring-boot:run` | No | Only with `SPRING_PROFILES_ACTIVE=local mvn spring-boot:run` |
+
+Keep each setting in one place. When set in both places, `.env` wins (environment variables override properties files).
+
+The OMOP data source needs `omop.datasource.url`, `.driver-class-name`, `.username` and `.password` (see
+[below](#properties-for-the-omop-data-source)); if one is missing, startup fails with a message naming it. Recommend
+setting `omop.hibernate.dialect` to avoid misdirecting error messages when connection fails.
 
 After the jar is running, the app can be found at the context path provided. For a local instance, this would be:
 

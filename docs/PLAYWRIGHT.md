@@ -1,7 +1,7 @@
 # Playwright E2E Testing Plan
 
-**Status:** plan revised 2026-12-11 (OMOP test database now PostgreSQL); Phase 1 done 2026-12-08, re-verify on
-PostgreSQL; Phase 2 next. Update as phases complete.
+**Status:** plan revised 2026-12-11 (OMOP test database now PostgreSQL); Phase 1 done 2026-12-08, re-verified on
+PostgreSQL 2026-12-11; Phase 4 safeguards doc done early; Phase 2 next. Update as phases complete.
 
 Living plan for [Playwright for Java](https://playwright.dev/java/) browser tests. Tick items as work lands; record
 departures under [Deviations](#deviations) and repository changes under [Change log](#change-log).
@@ -77,8 +77,9 @@ Done when the app starts against both containers and a logged-out access test pa
   - `omop.data.refreshDate` = the Synthea reference date (ages are calculated from it);
   - `search.backend-directory-root` = a new directory per run (e.g. `target/e2e-search-indices/<run id>`).
 
-  `dev.properties` (possibly real credentials) is imported only under profile `local`, from `file:./`, so tests
-  never load it (see Deviations).
+  `src/main/resources/dev.properties` (possibly real credentials) is imported as a file only by
+  `application-local.properties` (profile `local`), and `pom.xml` keeps it off the classpath, so tests never load
+  it (see Deviations).
 - [x] **Fail fast** (`MockOmopDataSourceConfig`) if profile `local` is active or a `dev.properties` source is loaded
   (checked before any bean), `omopDataSource` isn't the OMOP container, or the index root isn't under
   `target/e2e-search-indices`.
@@ -87,7 +88,7 @@ Done when the app starts against both containers and a logged-out access test pa
   `AbstractE2eTest` (else it gets a second, broken context). Done as `ContextStartIT`, `PageSecurityIT` (judge,
   admin and person API pages logged out; dashboard, search indexing and user list as admin) and the unit test
   `E2eClassesTest`.
-- [ ] **Re-verify on PostgreSQL** (2026-12-11): `mvn -Pe2e verify` passes.
+- [x] **Re-verify on PostgreSQL** (2026-12-11): `mvn -Pe2e verify` passes.
 
 ## Phase 2: Synthetic OMOP data and fixtures
 
@@ -156,12 +157,9 @@ Phase 2 data only. With Phase 1's tests, this is the CI suite.
   safe only because all data is synthetic. First run downloads Chromium (~190 MiB, from `cdn.playwright.dev`;
   version fixed by `playwright.version`); progress is hidden by Failsafe, so document pre-installing it
   (`exec:java` with `com.microsoft.playwright.CLI install chromium`).
-- [ ] **Security-adjacent configuration** (README e2e section): how and why each safeguard works and what breaks
-  it, for developers. At least: `dev.properties` only under profile `local` and off the classpath (never activate
-  `local` in tests or move the import back to `application.properties`' default document); `@DynamicPropertySource` in `AbstractE2eTest` (every `*IT` extends it; any new OMOP, index or
-  external setting must be added there, or it falls back to a developer's config); the fail-fast guards; the
-  per-run index directory; no Spring Data REST OMOP endpoints. Source: [E2E-CONTAINER-PROPERTIES.md](E2E-CONTAINER-PROPERTIES.md),
-  Deviations, [Rules](#rules-for-keeping-real-data-out-apply-to-every-phase).
+- [x] **Security-adjacent configuration:** [E2E-SAFEGUARDS.md](E2E-SAFEGUARDS.md) (2026-12-11), not the README:
+  how and why each safeguard works and what breaks it. Keep it current when a safeguard changes; the README e2e
+  section links to it.
 - [ ] Update `CHANGELOG.md`.
 
 ## Phase 5: Synthetic clinical notes (after CI is green)
@@ -274,8 +272,8 @@ Not part of this work; may need tickets.
 - **`NoteList` preview/expand disagree at exactly `previewSize`** (2026-12-08): `preview` adds the "…" icon, but
   `expand` adds the collapse icon only when longer.
 - **`dev.properties` was packaged into the jar** (2026-12-10; fixed): the classpath import meant a developer's
-  `src/main/resources/dev.properties` went into `omop_annotator.jar` and the Docker image. Now `file:./`, profile
-  `local`.
+  `src/main/resources/dev.properties` went into `omop_annotator.jar` and the Docker image. Now excluded from the
+  build in `pom.xml` and imported as a file under profile `local`.
 
 ## Deviations
 
@@ -287,8 +285,9 @@ Not part of this work; may need tickets.
 | 2026-12-08 | Phases 1, 2 | `omop/schema.sql` moved from Phase 2 to Phase 1 | `ddl-auto=validate` needs the OMOP tables before the app can start; user decision. |
 | 2026-12-08 | Architecture, Phase 1 | Container properties via `@DynamicPropertySource` in `AbstractE2eTest` (every `*IT` extends it), static containers, instead of `DynamicPropertyRegistrar` beans and annotation-only classes | Registrars apply after Tomcat has already built both data sources (and the index root); user chose option 3 of [E2E-CONTAINER-PROPERTIES.md](E2E-CONTAINER-PROPERTIES.md). |
 | 2026-12-08 | Phase 1, Rules | `dev.properties` hidden by a committed marker-only shadow plus a startup guard, not by blanking `spring.config.import` | A canary showed Boot still processes `application.properties`' own import. User chose the shadow: the overrides and guards already block real OMOP access; the shadow prevents future unset keys, side effects (e.g. mail) and per-developer behavior. Superseded 2026-12-10. |
-| 2026-12-10 | Phase 1, Rules | Shadow replaced: `application.properties` imports `file:./dev.properties` only under profile `local`; guard fails if `local` is active or a `dev.properties` source loads | Review: the overrides and guards, not the shadow, block real OMOP access; the shadow only kept other settings out. The profile does that with no committed masking file and also keeps credentials out of the jar. User decision. |
+| 2026-12-10 | Phase 1, Rules | Shadow replaced: `application.properties` imports `file:./dev.properties` only under profile `local`; guard fails if `local` is active or a `dev.properties` source loads | Review: the overrides and guards, not the shadow, block real OMOP access; the shadow only kept other settings out. The profile does that with no committed masking file and also keeps credentials out of the jar. User decision. File location and import changed 2026-12-11. |
 | 2026-12-08 | Oracle, Phase 1 | All container images pinned by digest, including Ryuk (it has the Docker socket) | `gvenzl/oracle-free` comes from a personal Docker Hub account; pinning blocks re-pointed tags. User chose this over Oracle's own `container-registry.oracle.com/database/free` (needs a custom container class, slower start), a mirrored registry, or PostgreSQL (reopens D2). Superseded 2026-12-11. |
+| 2026-12-11 | Phase 1, Rules | `dev.properties` back at `src/main/resources/`, kept off the classpath by a `pom.xml` resource exclusion; import moved from a `local` profile document in `application.properties` to `application-local.properties` | PR review on developer friction: restores the usual location and removes the fragile `#---` document split. Same behavior; profile `local` and the guards unchanged. |
 | 2026-12-11 | D2, Phase 1, PostgreSQL | OMOP test database changed from Oracle Free to PostgreSQL | PR review: Oracle doesn't match production (SQL Server), and the code is meant to be database-agnostic. User chose PostgreSQL over SQL Server: official multi-arch image, fast start, native ETL-Synthea output. |
 | 2026-12-11 | Phase 1, Phase 4 | Images by tag; digest pins (including Ryuk's `testcontainers.properties`) and the `e2e.*-image` overrides removed; `PlaywrightExtension.setting` private again | PR review: not worth the maintenance given the other safeguards; official images only. Overrides were for mirrors, not needed. |
 
@@ -314,3 +313,5 @@ Not part of this work; may need tickets.
 | 2026-12-10 | `E2E-CONTAINER-PROPERTIES.md` restructured (decision and maintainer rules first); bean name and stale "unconfirmed" risk corrected | `E2E-CONTAINER-PROPERTIES.md`, `PLAYWRIGHT.md` | |
 | 2026-12-10 | Plan and decision record moved to `docs/`; `CLAUDE.md` points to `docs/E2E-CONTAINER-PROPERTIES.md` for container changes | `docs/PLAYWRIGHT.md`, `docs/E2E-CONTAINER-PROPERTIES.md`, `CLAUDE.md`, `README.md`, `AbstractE2eTest.java` | |
 | 2026-12-11 | OMOP container Oracle Free → PostgreSQL 17 (`schema.sql` from OHDSI's PostgreSQL DDL); images by tag; digest pins, Ryuk pin and image overrides removed | `pom.xml`, `TestContainerConfig.java`, `PlaywrightExtension.java`, `MockOmopDataSourceConfig.java`, `ContextStartIT.java`, `src/test/resources/omop/schema.sql`, `omop/OMOPCDM_postgresql_5.3_ddl.sql` (replaces the Oracle file), `src/test/resources/testcontainers.properties` (deleted), `E2E-CONTAINER-PROPERTIES.md`, `CLAUDE.md`, `PLAYWRIGHT.md` | |
+| 2026-12-11 | `dev.properties` back at `src/main/resources/` (`pom.xml` resource exclusion); import in `application-local.properties`; `DevPropertiesTest` replaces `ApplicationPropertiesTest`; clear error when a required OMOP setting (RUNNING.md) is blank | `pom.xml`, `application.properties`, `application-local.properties`, `OmopDataSourceConfiguration.java`, `DevPropertiesTest.java`, `ApplicationPropertiesTest.java` (deleted), `MockOmopDataSourceConfig.java`, `RUNNING.md`, `CHANGELOG.md`, `env.sample`, `CLAUDE.md`, `PLAYWRIGHT.md` | |
+| 2026-12-11 | Required OMOP settings (URL, driver, username, password) checked at startup; dialect stays optional; Compose passes `OMOP_HIBERNATE_DIALECT` and `OMOP_HIBERNATE_DEFAULTSCHEMA`; local-run docs (what reads `.env` and `dev.properties`); safeguards page (Phase 4 item) | `OmopDataSourceConfiguration.java`, `docker-compose.yml`, `RUNNING.md`, `README.md`, `CHANGELOG.md`, `CLAUDE.md`, `docs/E2E-SAFEGUARDS.md`, `PLAYWRIGHT.md` | |

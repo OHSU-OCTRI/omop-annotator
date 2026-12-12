@@ -40,7 +40,7 @@ public class MockOmopDataSourceConfig {
 		registry.add("search.backend-directory-root", () -> SEARCH_INDEX_ROOT);
 	}
 
-	/** Profile that imports a developer's {@code dev.properties} (see {@code application.properties}). */
+	/** Profile that imports a developer's {@code dev.properties} (see {@code application-local.properties}). */
 	private static final String LOCAL_PROFILE = "local";
 
 	/** Runs before any bean is created. */

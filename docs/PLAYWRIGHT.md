@@ -1,7 +1,7 @@
 # Playwright E2E Testing Plan
 
-**Status:** plan revised 2026-12-11 (OMOP test database now PostgreSQL); Phase 1 done 2026-12-08, re-verified on
-PostgreSQL 2026-12-11; Phase 4 safeguards doc done early; Phase 2 next. Update as phases complete.
+**Status:** Phase 1 done 2026-12-08, re-verified on PostgreSQL 2026-12-11, approved in review; Phase 4 safeguards
+doc done early; Spring Data REST finding fixed (OA-207). Ready to merge; Phase 2 next. Update as phases complete.
 
 Living plan for [Playwright for Java](https://playwright.dev/java/) browser tests. Tick items as work lands; record
 departures under [Deviations](#deviations) and repository changes under [Change log](#change-log).
@@ -72,8 +72,8 @@ Done when the app starts against both containers and a logged-out access test pa
 - [x] **`AbstractE2eTest`** (carries both annotations) and **`@MockOmopDataSource`**: a `@DynamicPropertySource`
   method in the base class (see [E2E-CONTAINER-PROPERTIES.md](E2E-CONTAINER-PROPERTIES.md)) sets:
   - `omop.datasource.*`;
-  - `omop.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect`, plus `default-schema` or
-    `physical-naming-strategy` if needed (see [PostgreSQL](#postgresql));
+  - `omop.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect` (no `default-schema` or naming strategy
+    needed; see [PostgreSQL](#postgresql));
   - `omop.data.refreshDate` = the Synthea reference date (ages are calculated from it);
   - `search.backend-directory-root` = a new directory per run (e.g. `target/e2e-search-indices/<run id>`).
 
@@ -246,10 +246,10 @@ Resolve during Phases 1–2; record outcomes here or as deviations. (Oracle outc
 changed: no naming strategy, blank `default-schema`, `float` validated without `OmopTypeContributor`.)
 
 - [ ] **Image:** `postgres:17`, by tag. Still to check: CI. Consider container reuse locally.
-- [ ] **Identifier case:** unquoted CDM names fold to lower case; expect the default naming to validate.
-- [ ] **Schema:** `public`; `omop.hibernate.default-schema` left blank.
-- [ ] **Numeric types:** CDM `NUMERIC` columns (`quantity`, `value_as_number`, `range_*`) against `Float`; this
-  is what `OmopTypeContributor` handles for PostgreSQL.
+- [x] **Identifier case:** unquoted CDM names fold to lower case; the default naming validates (2026-12-11).
+- [x] **Schema:** `public`; `omop.hibernate.default-schema` left blank (2026-12-11).
+- [x] **Numeric types:** CDM `NUMERIC` columns (`quantity`, `value_as_number`, `range_*`) validate against
+  `Float` through `OmopTypeContributor` (2026-12-11).
 - [ ] **Seed SQL dialect** (generated and hand-written): standard `DATE`/`TIMESTAMP` literals, multi-row
   `INSERT`s. `schema.sql` runs as the container's single init script; check seed file order.
 - [ ] **`note.note_text` `TEXT`:** validates against `length = Integer.MAX_VALUE`? indexes? (Phase 5)
@@ -292,24 +292,25 @@ Not part of this work; may need tickets.
 
 | Date | Change | Files | PR / commit |
 |---|---|---|---|
-| 2026-12-04 | Plan written: D1–D6, search index and OMOP write review, Oracle checklist, findings | `PLAYWRIGHT.md`, `CLAUDE.md`, `README.md` | |
-| 2026-12-08 | Clarified automatic indexing and index purge | `PLAYWRIGHT.md` | |
-| 2026-12-08 | Revised: annotation split, Synthea seed (D7), notes deferred, tests phased; shortened throughout | `PLAYWRIGHT.md`, `CLAUDE.md` | |
-| 2026-12-08 | Phase 1: Playwright 1.64.0, `spring-boot-testcontainers`, Testcontainers 2.0.5 MySQL and Oracle Free; `e2e` profile | `pom.xml` | |
-| 2026-12-08 | Phase 1: copied ogenda's `PlaywrightExtension`, `support/authlib/*`, `@OctriE2eTest`; `TestContainerConfig` with MySQL, Oracle Free and an `app.datasource.*` registrar | `src/test/java/org/octri/omop_annotator/{TestContainerConfig.java,e2e/}` | |
-| 2026-12-08 | Phase 1: `omop/schema.sql` (11 CDM v5.3 tables from OHDSI's Oracle DDL), loaded as the Oracle container's init script; full OHDSI source kept in `omop/` | `src/test/resources/omop/schema.sql`, `omop/OMOPCDM_oracle_5.3_ddl.sql`, `TestContainerConfig.java` | |
-| 2026-12-08 | Phase 1: `@MockOmopDataSource`, `MockOmopDataSourceConfig` (properties, fail-fast guard), `AbstractE2eTest`, `ContextStartIT`; static containers; decision record | `e2e/`, `TestContainerConfig.java`, `E2E-CONTAINER-PROPERTIES.md` | |
-| 2026-12-08 | Phase 1: `dev.properties` shadow and startup guard; Phase 4 security documentation item | `src/test/resources/dev.properties`, `.gitignore`, `MockOmopDataSource.java`, `MockOmopDataSourceConfig.java`, `ContextStartIT.java`, `PLAYWRIGHT.md` | |
-| 2026-12-08 | Container images configurable (`e2e.mysql-image`, `e2e.oracle-image`; `PlaywrightExtension.setting` made public); comments shortened; `CLAUDE.md` brevity rule covers code comments | `TestContainerConfig.java`, `PlaywrightExtension.java`, `e2e/`, `src/test/resources/`, `CLAUDE.md` | |
-| 2026-12-08 | Images pinned by multi-platform digest: Oracle, MySQL, Ryuk | `TestContainerConfig.java`, `src/test/resources/testcontainers.properties`, `PLAYWRIGHT.md` | |
-| 2026-12-08 | Phase 1: `UnauthenticatedAccessIT`, `E2eClassesTest`; Oracle checklist outcomes; Phase 1 done | `e2e/`, `PLAYWRIGHT.md` | |
-| 2026-12-10 | `UnauthenticatedAccessIT` renamed `PageSecurityIT`; admin access test | `e2e/PageSecurityIT.java`, `PLAYWRIGHT.md` | |
-| 2026-12-10 | `dev.properties` shadow replaced by profile `local` import from `file:./`; guard and `ContextStartIT` updated; `ApplicationPropertiesTest` checks the profile document split | `application.properties`, `ApplicationPropertiesTest.java`, `.gitignore`, `src/test/resources/dev.properties` (deleted), `MockOmopDataSourceConfig.java`, `ContextStartIT.java`, `RUNNING.md`, `CHANGELOG.md`, `CLAUDE.md`, `PLAYWRIGHT.md` | |
-| 2026-12-10 | `env.sample` sets `SPRING_PROFILES_ACTIVE=local` for IDE launches that read `.env` | `env.sample`, `RUNNING.md` | |
-| 2026-12-10 | Removed `ContextStartIT.devPropertiesIsNotLoaded`, which can't fail while the guard runs; guard comment | `ContextStartIT.java`, `MockOmopDataSourceConfig.java`, `E2E-CONTAINER-PROPERTIES.md`, `PLAYWRIGHT.md` | |
-| 2026-12-10 | `E2E-CONTAINER-PROPERTIES.md` restructured (decision and maintainer rules first); bean name and stale "unconfirmed" risk corrected | `E2E-CONTAINER-PROPERTIES.md`, `PLAYWRIGHT.md` | |
-| 2026-12-10 | Plan and decision record moved to `docs/`; `CLAUDE.md` points to `docs/E2E-CONTAINER-PROPERTIES.md` for container changes | `docs/PLAYWRIGHT.md`, `docs/E2E-CONTAINER-PROPERTIES.md`, `CLAUDE.md`, `README.md`, `AbstractE2eTest.java` | |
-| 2026-12-11 | OMOP container Oracle Free → PostgreSQL 17 (`schema.sql` from OHDSI's PostgreSQL DDL); images by tag; digest pins, Ryuk pin and image overrides removed | `pom.xml`, `TestContainerConfig.java`, `PlaywrightExtension.java`, `MockOmopDataSourceConfig.java`, `ContextStartIT.java`, `src/test/resources/omop/schema.sql`, `omop/OMOPCDM_postgresql_5.3_ddl.sql` (replaces the Oracle file), `src/test/resources/testcontainers.properties` (deleted), `E2E-CONTAINER-PROPERTIES.md`, `CLAUDE.md`, `PLAYWRIGHT.md` | |
-| 2026-12-11 | `dev.properties` back at `src/main/resources/` (`pom.xml` resource exclusion); import in `application-local.properties`; `DevPropertiesTest` replaces `ApplicationPropertiesTest`; clear error when a required OMOP setting (RUNNING.md) is blank | `pom.xml`, `application.properties`, `application-local.properties`, `OmopDataSourceConfiguration.java`, `DevPropertiesTest.java`, `ApplicationPropertiesTest.java` (deleted), `MockOmopDataSourceConfig.java`, `RUNNING.md`, `CHANGELOG.md`, `env.sample`, `CLAUDE.md`, `PLAYWRIGHT.md` | |
-| 2026-12-11 | Required OMOP settings (URL, driver, username, password) checked at startup; dialect stays optional; Compose passes `OMOP_HIBERNATE_DIALECT` and `OMOP_HIBERNATE_DEFAULTSCHEMA`; local-run docs (what reads `.env` and `dev.properties`); safeguards page (Phase 4 item) | `OmopDataSourceConfiguration.java`, `docker-compose.yml`, `RUNNING.md`, `README.md`, `CHANGELOG.md`, `CLAUDE.md`, `docs/E2E-SAFEGUARDS.md`, `PLAYWRIGHT.md` | |
-| 2026-12-14 | Merged `main` (OA-207 removed Spring Data REST): Findings item fixed; `PageSecurityIT.springDataRestIsOff` regression test; safeguard rewritten | `PageSecurityIT.java`, `docs/E2E-SAFEGUARDS.md`, `PLAYWRIGHT.md` | |
+| 2026-12-04 | Plan written: D1–D6, search index and OMOP write review, Oracle checklist, findings | `PLAYWRIGHT.md`, `CLAUDE.md`, `README.md` | #233, `d854fa1` |
+| 2026-12-08 | Clarified automatic indexing and index purge | `PLAYWRIGHT.md` | #233, `ab75905` |
+| 2026-12-08 | Revised: annotation split, Synthea seed (D7), notes deferred, tests phased; shortened throughout | `PLAYWRIGHT.md`, `CLAUDE.md` | #233, `3ab7a32`, `70e864a` |
+| 2026-12-08 | Phase 1: Playwright 1.64.0, `spring-boot-testcontainers`, Testcontainers 2.0.5 MySQL and Oracle Free; `e2e` profile | `pom.xml` | #233, `d304fbf` |
+| 2026-12-08 | Phase 1: copied ogenda's `PlaywrightExtension`, `support/authlib/*`, `@OctriE2eTest`; `TestContainerConfig` with MySQL, Oracle Free and an `app.datasource.*` registrar | `src/test/java/org/octri/omop_annotator/{TestContainerConfig.java,e2e/}` | #233, `d304fbf` |
+| 2026-12-08 | Phase 1: `omop/schema.sql` (11 CDM v5.3 tables from OHDSI's Oracle DDL), loaded as the Oracle container's init script; full OHDSI source kept in `omop/` | `src/test/resources/omop/schema.sql`, `omop/OMOPCDM_oracle_5.3_ddl.sql`, `TestContainerConfig.java` | #233, `ba284e8` |
+| 2026-12-08 | Phase 1: `@MockOmopDataSource`, `MockOmopDataSourceConfig` (properties, fail-fast guard), `AbstractE2eTest`, `ContextStartIT`; static containers; decision record | `e2e/`, `TestContainerConfig.java`, `E2E-CONTAINER-PROPERTIES.md` | #233, `ba284e8` |
+| 2026-12-08 | Phase 1: `dev.properties` shadow and startup guard; Phase 4 security documentation item | `src/test/resources/dev.properties`, `.gitignore`, `MockOmopDataSource.java`, `MockOmopDataSourceConfig.java`, `ContextStartIT.java`, `PLAYWRIGHT.md` | #233, `ba284e8` |
+| 2026-12-08 | Container images configurable (`e2e.mysql-image`, `e2e.oracle-image`; `PlaywrightExtension.setting` made public); comments shortened; `CLAUDE.md` brevity rule covers code comments | `TestContainerConfig.java`, `PlaywrightExtension.java`, `e2e/`, `src/test/resources/`, `CLAUDE.md` | #233, `ba284e8` |
+| 2026-12-08 | Images pinned by multi-platform digest: Oracle, MySQL, Ryuk | `TestContainerConfig.java`, `src/test/resources/testcontainers.properties`, `PLAYWRIGHT.md` | #233, `ba284e8` |
+| 2026-12-08 | Phase 1: `UnauthenticatedAccessIT`, `E2eClassesTest`; Oracle checklist outcomes; Phase 1 done | `e2e/`, `PLAYWRIGHT.md` | #233, `ba284e8` |
+| 2026-12-10 | `UnauthenticatedAccessIT` renamed `PageSecurityIT`; admin access test | `e2e/PageSecurityIT.java`, `PLAYWRIGHT.md` | #233, `b1173ca` |
+| 2026-12-10 | `dev.properties` shadow replaced by profile `local` import from `file:./`; guard and `ContextStartIT` updated; `ApplicationPropertiesTest` checks the profile document split | `application.properties`, `ApplicationPropertiesTest.java`, `.gitignore`, `src/test/resources/dev.properties` (deleted), `MockOmopDataSourceConfig.java`, `ContextStartIT.java`, `RUNNING.md`, `CHANGELOG.md`, `CLAUDE.md`, `PLAYWRIGHT.md` | #233, `bebc60a` |
+| 2026-12-10 | `env.sample` sets `SPRING_PROFILES_ACTIVE=local` for IDE launches that read `.env` | `env.sample`, `RUNNING.md` | #233, `bebc60a` |
+| 2026-12-10 | Removed `ContextStartIT.devPropertiesIsNotLoaded`, which can't fail while the guard runs; guard comment | `ContextStartIT.java`, `MockOmopDataSourceConfig.java`, `E2E-CONTAINER-PROPERTIES.md`, `PLAYWRIGHT.md` | #233, `9e5cae0` |
+| 2026-12-10 | `E2E-CONTAINER-PROPERTIES.md` restructured (decision and maintainer rules first); bean name and stale "unconfirmed" risk corrected | `E2E-CONTAINER-PROPERTIES.md`, `PLAYWRIGHT.md` | #233, `9e5cae0` |
+| 2026-12-10 | Plan and decision record moved to `docs/`; `CLAUDE.md` points to `docs/E2E-CONTAINER-PROPERTIES.md` for container changes | `docs/PLAYWRIGHT.md`, `docs/E2E-CONTAINER-PROPERTIES.md`, `CLAUDE.md`, `README.md`, `AbstractE2eTest.java` | #233, `9e5cae0` |
+| 2026-12-11 | OMOP container Oracle Free → PostgreSQL 17 (`schema.sql` from OHDSI's PostgreSQL DDL); images by tag; digest pins, Ryuk pin and image overrides removed | `pom.xml`, `TestContainerConfig.java`, `PlaywrightExtension.java`, `MockOmopDataSourceConfig.java`, `ContextStartIT.java`, `src/test/resources/omop/schema.sql`, `omop/OMOPCDM_postgresql_5.3_ddl.sql` (replaces the Oracle file), `src/test/resources/testcontainers.properties` (deleted), `E2E-CONTAINER-PROPERTIES.md`, `CLAUDE.md`, `PLAYWRIGHT.md` | #233, `aa045aa` |
+| 2026-12-11 | `dev.properties` back at `src/main/resources/` (`pom.xml` resource exclusion); import in `application-local.properties`; `DevPropertiesTest` replaces `ApplicationPropertiesTest`; clear error when a required OMOP setting (RUNNING.md) is blank | `pom.xml`, `application.properties`, `application-local.properties`, `OmopDataSourceConfiguration.java`, `DevPropertiesTest.java`, `ApplicationPropertiesTest.java` (deleted), `MockOmopDataSourceConfig.java`, `RUNNING.md`, `CHANGELOG.md`, `env.sample`, `CLAUDE.md`, `PLAYWRIGHT.md` | #237, `dc0778a` |
+| 2026-12-11 | Required OMOP settings (URL, driver, username, password) checked at startup; dialect stays optional; Compose passes `OMOP_HIBERNATE_DIALECT` and `OMOP_HIBERNATE_DEFAULTSCHEMA`; local-run docs (what reads `.env` and `dev.properties`); safeguards page (Phase 4 item) | `OmopDataSourceConfiguration.java`, `docker-compose.yml`, `RUNNING.md`, `README.md`, `CHANGELOG.md`, `CLAUDE.md`, `docs/E2E-SAFEGUARDS.md`, `PLAYWRIGHT.md` | #237, `dc0778a` |
+| 2026-12-14 | Merged `main` (OA-207 removed Spring Data REST): Findings item fixed; `PageSecurityIT.springDataRestIsOff` regression test; safeguard rewritten | `PageSecurityIT.java`, `docs/E2E-SAFEGUARDS.md`, `PLAYWRIGHT.md` | #233, `4db288d` |
+| 2026-12-14 | Phase 1 wrap-up: Status, PostgreSQL checklist outcomes recorded | `PLAYWRIGHT.md` | #233 |

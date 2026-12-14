@@ -7,11 +7,9 @@ import org.octri.omop_annotator.view.MergeValidationSummary;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.repository.CrudRepository;
-import org.springframework.data.rest.core.annotation.RepositoryRestResource;
 
 import jakarta.transaction.Transactional;
 
-@RepositoryRestResource(path = "pool_entry")
 public interface PoolEntryRepository extends CrudRepository<PoolEntry, Long> {
 
 	static final String mergeValidationQuery = "select topic_number as 'topicNumber' from pool_entry pe"

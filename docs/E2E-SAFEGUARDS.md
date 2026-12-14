@@ -50,10 +50,17 @@ Test OMOP data is a committed synthetic seed (see the data rules in [PLAYWRIGHT.
 screenshots (`target/playwright-java`) are uploaded by CI, which is safe only because of this. Never add real or
 de-identified patient data to any fixture, log or committed file.
 
-## No Spring Data REST OMOP endpoints
+## Spring Data REST stays off
 
-The OMOP repositories are exposed under `/api/*` and may accept writes (see Findings in
-[PLAYWRIGHT.md](PLAYWRIGHT.md)). Tests must not use them.
+Removed in OA-207. It served OMOP entities under `/api/*`, skipping `DataRequestAuditingAspect`, and accepted
+writes, which would also change the index.
+
+Don't:
+- re-add `spring-boot-starter-data-rest` or `@RepositoryRestResource`;
+- set `spring.autoconfigure.exclude` elsewhere without `DataRestAutoConfiguration`: it replaces the list in
+  `application.properties`.
+
+Checked by `PageSecurityIT.springDataRestIsOff` (`/api/person` and `/api/note` return 404).
 
 ## Container images
 

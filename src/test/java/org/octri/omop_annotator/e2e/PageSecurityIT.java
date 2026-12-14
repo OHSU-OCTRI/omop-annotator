@@ -43,4 +43,15 @@ class PageSecurityIT extends AbstractE2eTest {
 		assertThat(page.locator(".alert-danger")).hasCount(0);
 	}
 
+	/**
+	 * Spring Data REST must stay off (OA-207): it served OMOP entities here, unaudited, and accepted writes.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = { "api/person", "api/note" })
+	void springDataRestIsOff(String path, Page page) {
+		var response = page.navigate(path);
+
+		assertEquals(404, response.status());
+	}
+
 }

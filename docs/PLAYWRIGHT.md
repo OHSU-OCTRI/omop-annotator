@@ -86,8 +86,8 @@ Done when the app starts against both containers and a logged-out access test pa
 - [x] **First tests:** `PageSecurityIT` (protected pages redirect to login when logged out; an admin can open admin
   pages); a context-start test (proves OMOP schema validation); a reflection test that every e2e `*IT` extends
   `AbstractE2eTest` (else it gets a second, broken context). Done as `ContextStartIT`, `PageSecurityIT` (judge,
-  admin and person API pages logged out; dashboard, search indexing and user list as admin) and the unit test
-  `E2eClassesTest`.
+  admin and person API pages logged out; dashboard, search indexing and user list as admin; Spring Data REST
+  `/api/*` is 404) and the unit test `E2eClassesTest`.
 - [x] **Re-verify on PostgreSQL** (2026-12-11): `mvn -Pe2e verify` passes.
 
 ## Phase 2: Synthetic OMOP data and fixtures
@@ -218,8 +218,7 @@ failing.**
   the index stays empty until the `Indexer` runs.
 - **Automatic indexing is on but unused:** it reacts only to OMOP saves through Hibernate, which the app never
   makes. SQL inserts (the seed) aren't indexed.
-- **The app never writes OMOP data** (`service/omop/*` only reads), except possibly via the Spring Data REST
-  endpoints in [Findings](#findings-outside-the-plan).
+- **The app never writes OMOP data** (`service/omop/*` only reads; Spring Data REST removed in OA-207).
 - **Only `SearchIndexJobController` changes the index:** `/admin/search_indexing/start` →
   `Indexer.indexPersistedData(job, personIds)` (distinct `PoolEntry.documentId`s);
   `/admin/search_indexing/delete_index` → `Indexer.deleteIndex()`. Both are refused while a job is `STARTED`.
@@ -261,11 +260,9 @@ changed: no naming strategy, blank `default-schema`, `float` validated without `
 
 Not part of this work; may need tickets.
 
-- **OMOP repositories are exposed through Spring Data REST** (2026-12-04; unconfirmed on a running instance).
-  Every `repository/omop/*` has `@RepositoryRestResource`, so entities are served under `/api/*`. Reads skip
-  `DataRequestAuditingAspect` (it covers only `service.omop.*`), and `SecurityConfiguration` allows any
-  authenticated `POST`/`PUT`/`PATCH`; writes succeed if the OMOP account can write, and are indexed. Possible fix: `exported = false`, plus a test that `/api/person` is refused.
-  E2E tests must not use these endpoints.
+- **OMOP repositories were exposed through Spring Data REST** (2026-12-04; fixed in OA-207, #235): entities under
+  `/api/*`, unaudited, writable by any authenticated user. Dependency, annotations and auto-configuration removed;
+  `PageSecurityIT` checks `/api/*` returns 404.
 - **Stale docs** (2026-12-08): `README.md` gives the old indexing URL `/admin/search/init_index` (now
   `/admin/search_indexing/start`); `src/test/resources/test-application.properties` sets `spring.datasource.url`,
   which the app doesn't read, and nothing loads it.
@@ -315,3 +312,4 @@ Not part of this work; may need tickets.
 | 2026-12-11 | OMOP container Oracle Free → PostgreSQL 17 (`schema.sql` from OHDSI's PostgreSQL DDL); images by tag; digest pins, Ryuk pin and image overrides removed | `pom.xml`, `TestContainerConfig.java`, `PlaywrightExtension.java`, `MockOmopDataSourceConfig.java`, `ContextStartIT.java`, `src/test/resources/omop/schema.sql`, `omop/OMOPCDM_postgresql_5.3_ddl.sql` (replaces the Oracle file), `src/test/resources/testcontainers.properties` (deleted), `E2E-CONTAINER-PROPERTIES.md`, `CLAUDE.md`, `PLAYWRIGHT.md` | |
 | 2026-12-11 | `dev.properties` back at `src/main/resources/` (`pom.xml` resource exclusion); import in `application-local.properties`; `DevPropertiesTest` replaces `ApplicationPropertiesTest`; clear error when a required OMOP setting (RUNNING.md) is blank | `pom.xml`, `application.properties`, `application-local.properties`, `OmopDataSourceConfiguration.java`, `DevPropertiesTest.java`, `ApplicationPropertiesTest.java` (deleted), `MockOmopDataSourceConfig.java`, `RUNNING.md`, `CHANGELOG.md`, `env.sample`, `CLAUDE.md`, `PLAYWRIGHT.md` | |
 | 2026-12-11 | Required OMOP settings (URL, driver, username, password) checked at startup; dialect stays optional; Compose passes `OMOP_HIBERNATE_DIALECT` and `OMOP_HIBERNATE_DEFAULTSCHEMA`; local-run docs (what reads `.env` and `dev.properties`); safeguards page (Phase 4 item) | `OmopDataSourceConfiguration.java`, `docker-compose.yml`, `RUNNING.md`, `README.md`, `CHANGELOG.md`, `CLAUDE.md`, `docs/E2E-SAFEGUARDS.md`, `PLAYWRIGHT.md` | |
+| 2026-12-14 | Merged `main` (OA-207 removed Spring Data REST): Findings item fixed; `PageSecurityIT.springDataRestIsOff` regression test; safeguard rewritten | `PageSecurityIT.java`, `docs/E2E-SAFEGUARDS.md`, `PLAYWRIGHT.md` | |

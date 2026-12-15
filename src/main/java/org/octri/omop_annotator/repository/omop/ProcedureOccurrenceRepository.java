@@ -6,14 +6,12 @@ import org.octri.omop_annotator.domain.omop.ProcedureOccurrence;
 import org.octri.omop_annotator.view.ProcedureOccurrenceRow;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.ListCrudRepository;
-import org.springframework.data.rest.core.annotation.RepositoryRestResource;
 
 /**
  * NOTE: Avoid using Repositories directly. To ensure proper request logging and access control,
  * implement a Service class that wraps the repository and use that to manipulate domain entities
  * instead.
  */
-@RepositoryRestResource(path = "procedure_occurrence")
 public interface ProcedureOccurrenceRepository extends ListCrudRepository<ProcedureOccurrence, Integer> {
 
 	static final String query = "select po.id as id, po.person.id as personId, procedure.name as procedure,"

@@ -6,14 +6,12 @@ import org.octri.omop_annotator.domain.omop.Note;
 import org.octri.omop_annotator.view.NoteRow;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.ListCrudRepository;
-import org.springframework.data.rest.core.annotation.RepositoryRestResource;
 
 /**
  * NOTE: Avoid using Repositories directly. To ensure proper request logging and access control,
  * implement a Service class that wraps the repository and use that to manipulate domain entities
  * instead.
  */
-@RepositoryRestResource(path = "note")
 public interface NoteRepository extends ListCrudRepository<Note, Integer> {
 
 	static final String query = "select note.id as id, note.person.id as person,"
